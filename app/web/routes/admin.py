@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.ingest.pipeline import next_fetch_at, refresh_interval
 from app.log import get_logger
 from app.models import ROLES, FetchLog, IngestRequest, Source, User, utcnow
 from app.security.deps import require_admin
@@ -46,7 +47,15 @@ def _latest_request(db: Session) -> IngestRequest | None:
 @router.get("/sources")
 def sources_panel(request: Request, db: Session = Depends(get_db)):
     sources = db.scalars(select(Source).order_by(Source.enabled.desc(), Source.name)).all()
-    rows = [{"source": s, "health": source_health(s)} for s in sources]
+    rows = [
+        {
+            "source": s,
+            "health": source_health(s),
+            "every": int(refresh_interval(s).total_seconds() // 60),
+            "next_at": next_fetch_at(s) if s.enabled else None,
+        }
+        for s in sources
+    ]
     counts: dict[str, int] = {}
     for r in rows:
         counts[r["health"]] = counts.get(r["health"], 0) + 1
@@ -57,7 +66,8 @@ def sources_panel(request: Request, db: Session = Depends(get_db)):
             "rows": rows,
             "counts": counts,
             "ingest": _latest_request(db),
-            "interval": get_settings().ingest_interval_minutes,
+            "tick": get_settings().ingest_tick_minutes,
+            "default_every": get_settings().ingest_interval_minutes,
         },
     )
 

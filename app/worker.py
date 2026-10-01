@@ -1,7 +1,8 @@
 """Servicio worker: scheduler (APScheduler) + ingesta. Nunca corre dentro de uvicorn.
 
 Jobs:
-- ingest: cada INGEST_INTERVAL_MINUTES (y al arrancar).
+- ingest: despierta cada INGEST_TICK_MINUTES (y al arrancar) y consulta solo las fuentes cuyo
+  refresh_minutes venció (por defecto INGEST_INTERVAL_MINUTES); el KEV cada KEV_REFRESH_MINUTES.
 - ingest_queue: atiende las peticiones "Actualizar ahora" encoladas desde la web.
 - purge_sessions: limpia sesiones expiradas.
 Ejecutar una sola réplica del worker (las réplicas web pueden escalar libremente).
@@ -28,7 +29,7 @@ def job_ingest() -> None:
         log.info("ingest_skipped_busy")
         return
     try:
-        run_ingest()
+        run_ingest(due_only=True)
     except Exception:
         log.exception("ingest_crashed")
 
@@ -98,7 +99,7 @@ def build_scheduler() -> BlockingScheduler:
     sched.add_job(
         job_ingest,
         "interval",
-        minutes=settings.ingest_interval_minutes,
+        minutes=settings.ingest_tick_minutes,
         id="ingest",
         next_run_time=datetime.now(UTC),
     )

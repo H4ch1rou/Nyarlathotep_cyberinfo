@@ -37,7 +37,12 @@ class Settings(BaseSettings):
     # Ingesta
     sources_file: Path = BASE_DIR / "config" / "sources.yaml"
     rules_file: Path = BASE_DIR / "config" / "rules.yaml"
+    # Intervalo por defecto de cada fuente (se puede ajustar por fuente con refresh_minutes).
     ingest_interval_minutes: int = 60
+    # Cada cuánto despierta el worker para ver qué fuentes "tocan".
+    ingest_tick_minutes: int = 5
+    # Cada cuánto se revisa el catálogo KEV de CISA.
+    kev_refresh_minutes: int = 60
     ingest_queue_poll_seconds: int = 15
     http_connect_timeout: float = 10.0
     http_read_timeout: float = 20.0

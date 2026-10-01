@@ -24,6 +24,8 @@ class Source(Base):
     scrape_config: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Tope de tamaño propio (bytes) para feeds grandes; None = HTTP_MAX_BYTES global.
     max_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Cada cuántos minutos se consulta; None = INGEST_INTERVAL_MINUTES.
+    refresh_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Caché HTTP condicional
     etag: Mapped[str | None] = mapped_column(String(255), nullable=True)

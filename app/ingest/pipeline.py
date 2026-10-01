@@ -4,7 +4,7 @@
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -19,10 +19,18 @@ from app.ingest.kev import KevResult, update_kev
 from app.ingest.normalize import normalize_url, safe_link, to_plain_text
 from app.ingest.rss import FeedError, discover_feed_links, looks_like_feed, parse_feed
 from app.ingest.scrape import first_paragraph, parse_listing
-from app.ingest.sources import ScrapeConfig, sync_sources
+from app.ingest.sources import ScrapeConfig, SourceConfig, load_sources, sync_sources
 from app.ingest.summarizer import Summarizer, SummaryInput, get_summarizer
 from app.log import get_logger
-from app.models import Article, FetchLog, Source, StoryCluster, article_cve, utcnow
+from app.models import (
+    AppState,
+    Article,
+    FetchLog,
+    Source,
+    StoryCluster,
+    article_cve,
+    utcnow,
+)
 from app.notify import on_critical_article
 from app.settings import get_settings
 
@@ -32,6 +40,8 @@ log = get_logger("ingest")
 INGEST_LOCK = threading.Lock()
 MAX_ARTICLE_FETCHES_PER_RUN = 10
 MAX_ERROR_LEN = 1000
+DUE_TOLERANCE = timedelta(seconds=60)
+KEV_CHECKED_KEY = "kev_checked_at"
 
 
 @dataclass
@@ -48,32 +58,77 @@ class IngestSummary:
     kev: KevResult | None = None
 
 
-def build_fetcher(db: Session) -> SafeFetcher:
+def build_fetcher(db: Session, configs: list[SourceConfig] | None = None) -> SafeFetcher:
     sources = db.scalars(select(Source)).all()
     urls = [u for s in sources for u in (s.site_url, s.feed_url)]
     extra = list(get_settings().extra_allowed_hosts)
     # allowed_hosts por fuente se leen del YAML (no se guardan en BD).
-    from app.ingest.sources import load_sources
-
-    for cfg in load_sources():
+    for cfg in configs if configs is not None else load_sources():
         extra.extend(cfg.allowed_hosts)
     return SafeFetcher(HostPolicy.from_urls(urls, extra))
 
 
-def run_ingest(only: Iterable[str] | None = None) -> IngestSummary:
-    """Ingesta completa. Se usa desde el worker y desde la CLI (ingest-now)."""
+def refresh_interval(source: Source) -> timedelta:
+    return timedelta(minutes=source.refresh_minutes or get_settings().ingest_interval_minutes)
+
+
+def next_fetch_at(source: Source) -> datetime | None:
+    if source.last_fetch_at is None:
+        return None
+    return source.last_fetch_at + refresh_interval(source)
+
+
+def is_due(source: Source, now: datetime | None = None) -> bool:
+    """Toca consultar la fuente si nunca se consultó o ya pasó su intervalo. La tolerancia
+    evita saltarse una vuelta del scheduler por unos segundos de diferencia."""
+    nxt = next_fetch_at(source)
+    return nxt is None or (now or utcnow()) >= nxt - DUE_TOLERANCE
+
+
+def _kev_due(db: Session, now: datetime) -> bool:
+    row = db.get(AppState, KEV_CHECKED_KEY)
+    if row is None or not row.value:
+        return True
+    last = datetime.fromisoformat(row.value)
+    return now - last >= timedelta(minutes=get_settings().kev_refresh_minutes) - DUE_TOLERANCE
+
+
+def _mark_kev_checked(db: Session, now: datetime) -> None:
+    row = db.get(AppState, KEV_CHECKED_KEY)
+    if row is None:
+        db.add(AppState(key=KEV_CHECKED_KEY, value=now.isoformat()))
+    else:
+        row.value = now.isoformat()
+    db.commit()
+
+
+def run_ingest(only: Iterable[str] | None = None, *, due_only: bool = False) -> IngestSummary:
+    """Ingesta. Con `due_only` (job periódico del worker) solo procesa las fuentes cuyo
+    `refresh_minutes` ya venció y el KEV si toca; sin él (CLI, "Actualizar ahora") procesa
+    todas las fuentes habilitadas."""
     with INGEST_LOCK, SessionLocal() as db:
-        sync_sources(db)
+        configs = load_sources()
+        sync_sources(db, configs)
         summary = IngestSummary()
-        with build_fetcher(db) as fetcher:
-            summary.kev = update_kev(db, fetcher)
-            if summary.kev.changed:
-                on_kev_changed(db, summary.kev.changed)
-            query = select(Source).where(Source.enabled.is_(True)).order_by(Source.id)
-            if only:
-                query = query.where(Source.id.in_(list(only)))
+        now = utcnow()
+        query = select(Source).where(Source.enabled.is_(True)).order_by(Source.id)
+        if only:
+            query = query.where(Source.id.in_(list(only)))
+        sources = db.scalars(query).all()
+        if due_only:
+            sources = [s for s in sources if is_due(s, now)]
+        kev_due = not due_only or _kev_due(db, now)
+        if not sources and not kev_due:
+            log.debug("ingest_nothing_due")
+            return summary
+        with build_fetcher(db, configs) as fetcher:
+            if kev_due:
+                summary.kev = update_kev(db, fetcher)
+                _mark_kev_checked(db, now)
+                if summary.kev.changed:
+                    on_kev_changed(db, summary.kev.changed)
             summarizer = get_summarizer()
-            for source in db.scalars(query).all():
+            for source in sources:
                 summary.per_source.append(ingest_source(db, fetcher, source, summarizer))
         ok = sum(1 for r in summary.per_source if r.status != "error")
         log.info(

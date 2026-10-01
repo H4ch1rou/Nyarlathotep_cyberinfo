@@ -15,7 +15,7 @@
   <div>
     <h1 class="text-xl font-semibold">Estado de fuentes</h1>
     <p class="text-sm text-slate-500 dark:text-slate-400">
-      Ingesta automática cada {{ interval }} min ·
+      El worker revisa cada {{ tick }} min · frecuencia por defecto {{ default_every | minutes }} ·
       <span class="text-emerald-600">{{ counts.get('green', 0) }} OK</span> ·
       <span class="text-amber-500">{{ counts.get('yellow', 0) }} con fallos</span> ·
       <span class="text-red-600">{{ counts.get('red', 0) }} críticas</span>
@@ -32,6 +32,8 @@
         <th class="px-3 py-2"><span class="sr-only">Estado</span></th>
         <th class="px-3 py-2">Fuente</th>
         <th class="px-3 py-2">Método</th>
+        <th class="px-3 py-2">Frecuencia</th>
+        <th class="px-3 py-2">Próxima</th>
         <th class="px-3 py-2">Último éxito</th>
         <th class="px-3 py-2 text-right">Fallos</th>
         <th class="px-3 py-2 text-right">Ítems</th>
@@ -48,6 +50,8 @@
           <div class="text-xs text-slate-500">{{ s.id }} · {{ LABELS.type[s.type] }} · {{ s.language | upper }}</div>
         </td>
         <td class="px-3 py-2"><span class="chip {{ 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' if s.method == 'scrape' else 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }}">{{ s.method }}</span></td>
+        <td class="whitespace-nowrap px-3 py-2">cada {{ row.every | minutes }}</td>
+        <td class="whitespace-nowrap px-3 py-2" title="{{ row.next_at | localdt }}">{{ row.next_at | until if s.enabled else '—' }}</td>
         <td class="whitespace-nowrap px-3 py-2" title="{{ s.last_success_at | localdt }}">{{ s.last_success_at | reltime or '—' }}</td>
         <td class="px-3 py-2 text-right {{ 'font-semibold text-red-600' if s.consecutive_failures else '' }}">{{ s.consecutive_failures }}</td>
         <td class="px-3 py-2 text-right">{{ s.items_last_fetch }}</td>
@@ -64,5 +68,5 @@
     </tbody>
   </table>
 </div>
-<p class="mt-3 text-xs text-slate-500">Verde: última corrida OK · Amarillo: 1–2 fallos consecutivos · Rojo: ≥ 3 fallos o sin éxito en 24 h. Las fuentes se editan en <code>config/sources.yaml</code>.</p>
+<p class="mt-3 text-xs text-slate-500">Verde: última corrida OK · Amarillo: 1–2 fallos consecutivos · Rojo: ≥ 3 fallos o sin éxito en 24 h. Las fuentes y su frecuencia (<code>refresh_minutes</code>) se editan en <code>config/sources.yaml</code>; "Actualizar ahora" consulta todas sin esperar su turno.</p>
 {% endblock %}

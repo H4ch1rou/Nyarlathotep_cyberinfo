@@ -17,12 +17,13 @@ Tailwind · feedparser / httpx / selectolax · APScheduler · Docker Compose.
 2. [Instalación con Docker](#instalación-con-docker)
 3. [Desarrollo local](#desarrollo-local)
 4. [Configuración](#configuración)
-5. [Cómo agregar una fuente](#cómo-agregar-una-fuente)
-6. [Cómo agregar o ajustar reglas](#cómo-agregar-o-ajustar-reglas)
-7. [Escalar a PostgreSQL](#escalar-a-postgresql)
-8. [Seguridad](#seguridad)
-9. [Operación](#operación)
-10. [Preparado para la fase 2](#preparado-para-la-fase-2)
+5. [Frecuencia de actualización](#frecuencia-de-actualización)
+6. [Cómo agregar una fuente](#cómo-agregar-una-fuente)
+7. [Cómo agregar o ajustar reglas](#cómo-agregar-o-ajustar-reglas)
+8. [Escalar a PostgreSQL](#escalar-a-postgresql)
+9. [Seguridad](#seguridad)
+10. [Operación](#operación)
+11. [Preparado para la fase 2](#preparado-para-la-fase-2)
 
 ---
 
@@ -41,7 +42,8 @@ Tailwind · feedparser / httpx / selectolax · APScheduler · Docker Compose.
 
 - **web** solo atiende HTTP. El scheduler **nunca** corre dentro de uvicorn, así se evitan
   ejecuciones duplicadas con varios workers.
-- **worker** ejecuta la ingesta cada hora y atiende el botón "Actualizar ahora": la web inserta
+- **worker** despierta cada 5 minutos, consulta solo las fuentes a las que les toca según su
+  `refresh_minutes` (ver [Frecuencia de actualización](#frecuencia-de-actualización)) y atiende el botón "Actualizar ahora": la web inserta
   una fila `IngestRequest` y el worker la reclama de forma atómica (sin Redis y portable a
   PostgreSQL). Ejecuta **una sola réplica** del worker.
 - **migrate** es un servicio efímero que aplica `alembic upgrade head` antes de arrancar los
@@ -152,10 +154,39 @@ Ver `.env.example`.
 | `COOKIE_SECURE` | `true` | `false` solo para desarrollo por http |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` | `120` / `168` | Expiración de la sesión |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_MINUTES` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` / `15` | Rate limit del login |
-| `INGEST_INTERVAL_MINUTES` | `60` | Frecuencia de la ingesta automática |
+| `INGEST_INTERVAL_MINUTES` | `60` | Frecuencia por defecto de las fuentes sin `refresh_minutes` |
+| `INGEST_TICK_MINUTES` | `5` | Cada cuánto despierta el worker para ver qué fuentes tocan |
+| `KEV_REFRESH_MINUTES` | `60` | Cada cuánto se revisa el catálogo KEV |
 | `HTTP_*` | — | Timeouts, tamaño máximo, intervalo por dominio, User-Agent, truststore |
 | `DISPLAY_TIMEZONE` | `America/Santiago` | Zona para mostrar fechas y para el filtro "hoy" |
 | `DEV_TAILWIND_CDN` | `false` | Solo desarrollo: Tailwind por CDN (relaja la CSP) |
+
+## Frecuencia de actualización
+
+Cada fuente define en `config/sources.yaml` cada cuántos minutos se consulta
+(`refresh_minutes`, de 5 a 1440). Si no lo define, usa `INGEST_INTERVAL_MINUTES`. El worker
+despierta cada `INGEST_TICK_MINUTES` y consulta solo las fuentes cuyo intervalo ya venció; si a
+ninguna le toca, no hace ninguna petición de red.
+
+| Grupo | Fuentes | Cada |
+|---|---|---|
+| Alertas oficiales | CISA, CSIRT Chile, INCIBE-CERT | 15 min |
+| Medios de alto volumen | BleepingComputer, The Hacker News, SecurityWeek, Dark Reading, The Record, CyberScoop | 30 min |
+| Español, comunidad y The Register | Una al Día, Segu-Info, WeLiveSecurity ES, SANS ISC, The Register | 1 h |
+| Blog de periodismo | Krebs on Security | 2 h |
+| Research | Google TI, Microsoft, Talos, Unit 42, Securelist, ESET, Check Point | 3 h |
+| Research de baja frecuencia | SentinelLabs, PortSwigger, Project Zero | 6 h |
+
+Cómo ajustarla:
+
+- Cambia `refresh_minutes` en el YAML. Se aplica en la siguiente vuelta del worker, sin
+  reiniciar nada.
+- Cada consulta usa `ETag`/`If-Modified-Since`, así que las que no traen novedades son
+  baratas (304). Aun así, intervalos muy cortos en sitios que publican poco pueden provocar
+  bloqueos anti-bot.
+- El botón **Actualizar ahora** y `python -m app.cli ingest-now` consultan todas las fuentes
+  sin esperar su turno.
+- El panel de fuentes muestra la frecuencia de cada una y cuándo será su próxima consulta.
 
 ## Cómo agregar una fuente
 
@@ -171,6 +202,7 @@ Ver `.env.example`.
      type: news                    # news | research | official_alert | community
      region: latam                 # global | chile | latam | es
      enabled: true
+     refresh_minutes: 60           # opcional: cada cuántos minutos se consulta (5–1440)
      # allowed_hosts: [cdn.ejemplo.net]   # solo si el feed redirige a otro dominio
      # max_bytes: 20971520                # solo para feeds muy grandes (máx. 25 MB)
    ```

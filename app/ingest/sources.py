@@ -41,6 +41,8 @@ class SourceConfig(BaseModel):
     allowed_hosts: list[str] = Field(default_factory=list)
     # Tope de tamaño propio para feeds con contenido completo (máx. 25 MB).
     max_bytes: int | None = Field(default=None, gt=0, le=25 * 1024 * 1024)
+    # Cada cuántos minutos consultar la fuente (5 min a 24 h). Sin valor: INGEST_INTERVAL_MINUTES.
+    refresh_minutes: int | None = Field(default=None, ge=5, le=1440)
     scrape: ScrapeConfig | None = None
 
     @model_validator(mode="after")
@@ -88,6 +90,7 @@ def sync_sources(db: Session, configs: list[SourceConfig] | None = None) -> dict
             "enabled": cfg.enabled,
             "scrape_config": cfg.scrape.model_dump() if cfg.scrape else None,
             "max_bytes": cfg.max_bytes,
+            "refresh_minutes": cfg.refresh_minutes,
         }
         src = existing.get(cfg.id)
         if src is None:

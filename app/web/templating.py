@@ -55,6 +55,26 @@ def csrf_input(request: Request) -> Markup:
     return Markup('<input type="hidden" name="csrf_token" value="{}">').format(token)
 
 
+def minutes_label(value: int) -> str:
+    if value % 60 == 0:
+        hours = value // 60
+        return f"{hours} h"
+    return f"{value} min"
+
+
+def until(value: datetime | None) -> str:
+    """Tiempo hasta un instante futuro (próxima consulta de una fuente)."""
+    if value is None:
+        return "en la próxima vuelta"
+    seconds = int((value - utcnow()).total_seconds())
+    if seconds <= 60:
+        return "en la próxima vuelta"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"en {minutes} min"
+    return f"en {minutes // 60} h {minutes % 60:02d} min"
+
+
 def local_datetime(value: datetime | None) -> str:
     if value is None:
         return ""
@@ -82,6 +102,8 @@ LABELS = {
 
 templates.env.filters["reltime"] = relative_time
 templates.env.filters["localdt"] = local_datetime
+templates.env.filters["minutes"] = minutes_label
+templates.env.filters["until"] = until
 templates.env.globals["LABELS"] = LABELS
 templates.env.filters["safe_href"] = safe_href
 templates.env.globals["csrf_input"] = csrf_input

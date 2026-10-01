@@ -3,12 +3,17 @@
 #
 # Campos: id, name, site_url, feed_url, method (rss|scrape), language (en|es),
 #         type (news|research|official_alert|community), region (global|chile|latam|es),
-#         enabled, allowed_hosts (opcional: hosts extra a los que el feed puede redirigir),
-#         scrape (solo method: scrape).
+#         enabled, refresh_minutes (opcional: cada cuántos minutos se consulta; 5–1440,
+#         por defecto INGEST_INTERVAL_MINUTES), allowed_hosts (opcional: hosts extra a los
+#         que el feed puede redirigir), scrape (solo method: scrape).
 #
 # El fetcher solo accede a los dominios declarados aquí (site_url/feed_url, sus subdominios
 # y allowed_hosts). Verificación en vivo: python -m app.cli check-feeds
 # Última verificación manual: 2026-10-01.
+#
+# Frecuencias (refresh_minutes): alertas oficiales 15 · medios grandes 30 · español/comunidad 60
+# · Krebs 120 · research 180 · research de baja frecuencia 360. El worker despierta cada
+# INGEST_TICK_MINUTES y solo consulta las fuentes cuyo intervalo venció.
 
 # --- Noticias (en) ---------------------------------------------------------------------------
 - id: bleepingcomputer
@@ -19,6 +24,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 30
   enabled: true
 
 - id: thehackernews
@@ -30,6 +36,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 30
   enabled: true
 
 - id: securityweek
@@ -40,6 +47,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 30
   enabled: true
 
 - id: darkreading
@@ -50,6 +58,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 30
   enabled: true
 
 - id: therecord
@@ -60,6 +69,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 30
   enabled: true
 
 - id: krebsonsecurity
@@ -70,6 +80,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 120
   enabled: true
 
 - id: theregister-security
@@ -83,6 +94,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 60
   enabled: true
 
 - id: cyberscoop
@@ -93,6 +105,7 @@
   language: en
   type: news
   region: global
+  refresh_minutes: 30
   enabled: true
 
 # --- Research (en) ---------------------------------------------------------------------------
@@ -106,6 +119,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 180
   enabled: true
 
 - id: microsoft-security
@@ -116,6 +130,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 180
   enabled: true
 
 - id: cisco-talos
@@ -126,6 +141,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 180
   enabled: true
 
 - id: unit42
@@ -136,6 +152,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 180
   enabled: true
 
 - id: securelist
@@ -146,6 +163,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 180
   enabled: true
 
 - id: eset-welivesecurity
@@ -156,6 +174,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 180
   enabled: true
 
 - id: checkpoint-research
@@ -166,6 +185,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 180
   enabled: true
 
 - id: sentinellabs
@@ -176,6 +196,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 360
   enabled: true
 
 - id: portswigger-research
@@ -186,6 +207,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 360
   enabled: true
 
 - id: project-zero
@@ -199,6 +221,7 @@
   language: en
   type: research
   region: global
+  refresh_minutes: 360
   enabled: true
 
 # --- Alertas oficiales -----------------------------------------------------------------------
@@ -212,6 +235,7 @@
   language: en
   type: official_alert
   region: global
+  refresh_minutes: 15
   enabled: true
 
 - id: csirt-cl
@@ -224,6 +248,7 @@
   language: es
   type: official_alert
   region: chile
+  refresh_minutes: 15
   enabled: true
   scrape:
     list_selector: "div.rounded-lg.shadow-md"
@@ -242,6 +267,7 @@
   language: es
   type: official_alert
   region: es
+  refresh_minutes: 15
   enabled: true
 
 # --- En español ------------------------------------------------------------------------------
@@ -253,6 +279,7 @@
   language: es
   type: news
   region: es
+  refresh_minutes: 60
   enabled: true
 
 - id: segu-info
@@ -263,6 +290,7 @@
   language: es
   type: news
   region: latam
+  refresh_minutes: 60
   enabled: true
 
 - id: welivesecurity-es
@@ -273,6 +301,7 @@
   language: es
   type: news
   region: latam
+  refresh_minutes: 60
   enabled: true
 
 # --- Comunidad -------------------------------------------------------------------------------
@@ -284,4 +313,5 @@
   language: en
   type: community
   region: global
+  refresh_minutes: 60
   enabled: true
