@@ -1,0 +1,18 @@
+{% set busy = ingest and ingest.status in ('pending', 'running') %}
+<div id="ingest-status" class="flex flex-wrap items-center gap-3 text-sm"
+     {% if busy %}hx-get="/admin/ingest/status" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  <button type="button" hx-post="/admin/ingest" hx-target="#ingest-status" hx-swap="outerHTML"
+          {{ 'disabled' if busy }}
+          class="rounded bg-emerald-600 px-3 py-2 font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+    Actualizar ahora
+  </button>
+  {% if ingest %}
+  <span class="text-slate-500 dark:text-slate-400">
+    {% if ingest.status == 'pending' %}En cola (el worker la tomará en segundos)…
+    {% elif ingest.status == 'running' %}Ingesta en curso desde {{ ingest.started_at | reltime }}…
+    {% elif ingest.status == 'done' %}Última ingesta manual: completada {{ ingest.finished_at | reltime }}.
+    {% else %}Última ingesta manual: falló {{ ingest.finished_at | reltime }} (revisa los logs del worker).
+    {% endif %}
+  </span>
+  {% endif %}
+</div>

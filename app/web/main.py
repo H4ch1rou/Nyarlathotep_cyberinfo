@@ -63,10 +63,12 @@ def create_app() -> FastAPI:
 
 def _register_feature_routers(app: FastAPI) -> None:
     """Routers de funcionalidades; se importan aquí para mantener create_app legible."""
-    from app.web.routes import articles, prefs
+    from app.web.routes import account, admin, articles, prefs
 
     app.include_router(articles.router)
     app.include_router(prefs.router)
+    app.include_router(account.router)
+    app.include_router(admin.router)
 
 
 app = create_app()

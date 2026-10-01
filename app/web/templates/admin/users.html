@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Usuarios · Nyarlathotep_cyberinfo{% endblock %}
+{% block content %}
+<h1 class="mb-4 text-xl font-semibold">Usuarios</h1>
+
+{% if message %}<p class="mb-4 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" role="status">{{ message }}</p>{% endif %}
+{% if error %}<p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300" role="alert">{{ error }}</p>{% endif %}
+{% if temp_password %}
+<div class="mb-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200" role="status">
+  Contraseña temporal para <strong>{{ reset_for }}</strong> (se muestra una sola vez; pídele que la cambie al entrar):
+  <code class="ml-1 select-all rounded bg-white px-2 py-0.5 font-mono dark:bg-slate-900">{{ temp_password }}</code>
+</div>
+{% endif %}
+
+<div class="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+  <table class="min-w-full text-sm">
+    <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+      <tr>
+        <th class="px-3 py-2">Usuario</th>
+        <th class="px-3 py-2">Rol</th>
+        <th class="px-3 py-2">Estado</th>
+        <th class="px-3 py-2">Último login</th>
+        <th class="px-3 py-2">Acciones</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+      {% for u in users %}
+      <tr class="{{ 'opacity-50' if not u.is_active }}">
+        <td class="px-3 py-2">
+          <div class="font-medium">{{ u.name }}{% if u.id == user.id %} <span class="text-xs text-slate-500">(tú)</span>{% endif %}</div>
+          <div class="text-xs text-slate-500">{{ u.email }}</div>
+        </td>
+        <td class="px-3 py-2">
+          <form method="post" action="/admin/users/{{ u.id }}/role" class="flex items-center gap-1">
+            {{ csrf_input(request) }}
+            <select name="role" class="rounded border border-slate-300 bg-white px-1 py-1 text-xs dark:border-slate-700 dark:bg-slate-950" {{ 'disabled' if u.id == user.id }}>
+              {% for r in roles %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ r }}</option>{% endfor %}
+            </select>
+            {% if u.id != user.id %}<button type="submit" class="rounded bg-slate-200 px-2 py-1 text-xs hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700">Cambiar</button>{% endif %}
+          </form>
+        </td>
+        <td class="px-3 py-2">{{ 'Activo' if u.is_active else 'Inactivo' }}</td>
+        <td class="whitespace-nowrap px-3 py-2" title="{{ u.last_login_at | localdt }}">{{ u.last_login_at | reltime or '—' }}</td>
+        <td class="px-3 py-2">
+          <div class="flex flex-wrap gap-2">
+            {% if u.id != user.id %}
+            <form method="post" action="/admin/users/{{ u.id }}/active">
+              {{ csrf_input(request) }}
+              <button type="submit" class="rounded bg-slate-200 px-2 py-1 text-xs hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700">{{ 'Desactivar' if u.is_active else 'Activar' }}</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/admin/users/{{ u.id }}/reset-password">
+              {{ csrf_input(request) }}
+              <button type="submit" class="rounded bg-slate-200 px-2 py-1 text-xs hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700">Resetear contraseña</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<section class="mt-8 max-w-lg rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+  <h2 class="mb-3 font-semibold">Nuevo usuario</h2>
+  <form method="post" action="/admin/users" class="grid gap-3 sm:grid-cols-2">
+    {{ csrf_input(request) }}
+    <label class="text-sm sm:col-span-2">Email
+      <input type="email" name="email" required maxlength="255" value="{{ form.email if form else '' }}" autocomplete="off"
+             class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+    </label>
+    <label class="text-sm">Nombre
+      <input type="text" name="name" required maxlength="120" value="{{ form.name if form else '' }}"
+             class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+    </label>
+    <label class="text-sm">Rol
+      <select name="role" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+        {% for r in roles %}<option value="{{ r }}" {{ 'selected' if (form.role if form else 'user') == r }}>{{ r }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="text-sm sm:col-span-2">Contraseña inicial (mín. 12 caracteres, mayúsculas, minúsculas y números)
+      <input type="password" name="password" required minlength="12" maxlength="1024" autocomplete="new-password"
+             class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+    </label>
+    <div class="sm:col-span-2">
+      <button type="submit" class="rounded bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700">Crear usuario</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

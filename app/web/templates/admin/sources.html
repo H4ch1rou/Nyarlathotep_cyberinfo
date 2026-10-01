@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Fuentes · Nyarlathotep_cyberinfo{% endblock %}
+
+{% macro light(health) -%}
+  {%- if health == 'green' -%}<span class="inline-block h-3 w-3 rounded-full bg-emerald-500" title="OK"></span>
+  {%- elif health == 'yellow' -%}<span class="inline-block h-3 w-3 rounded-full bg-amber-400" title="Fallos recientes"></span>
+  {%- elif health == 'red' -%}<span class="inline-block h-3 w-3 rounded-full bg-red-600" title="Fallando o sin éxito en 24 h"></span>
+  {%- elif health == 'gray' -%}<span class="inline-block h-3 w-3 rounded-full bg-slate-400" title="Deshabilitada"></span>
+  {%- else -%}<span class="inline-block h-3 w-3 rounded-full border border-slate-400" title="Sin corridas"></span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-xl font-semibold">Estado de fuentes</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400">
+      Ingesta automática cada {{ interval }} min ·
+      <span class="text-emerald-600">{{ counts.get('green', 0) }} OK</span> ·
+      <span class="text-amber-500">{{ counts.get('yellow', 0) }} con fallos</span> ·
+      <span class="text-red-600">{{ counts.get('red', 0) }} críticas</span>
+      {% if counts.get('gray') %}· {{ counts.get('gray') }} deshabilitadas{% endif %}
+    </p>
+  </div>
+  {% include "admin/_ingest_status.html" %}
+</div>
+
+<div class="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+  <table class="min-w-full text-sm">
+    <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+      <tr>
+        <th class="px-3 py-2"><span class="sr-only">Estado</span></th>
+        <th class="px-3 py-2">Fuente</th>
+        <th class="px-3 py-2">Método</th>
+        <th class="px-3 py-2">Último éxito</th>
+        <th class="px-3 py-2 text-right">Fallos</th>
+        <th class="px-3 py-2 text-right">Ítems</th>
+        <th class="px-3 py-2">Último error</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+      {% for row in rows %}
+      {% set s = row.source %}
+      <tr class="align-top {{ 'opacity-50' if not s.enabled }}">
+        <td class="px-3 py-2">{{ light(row.health) }}</td>
+        <td class="px-3 py-2">
+          <a href="{{ s.site_url | safe_href }}" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline">{{ s.name }}</a>
+          <div class="text-xs text-slate-500">{{ s.id }} · {{ LABELS.type[s.type] }} · {{ s.language | upper }}</div>
+        </td>
+        <td class="px-3 py-2"><span class="chip {{ 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' if s.method == 'scrape' else 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }}">{{ s.method }}</span></td>
+        <td class="whitespace-nowrap px-3 py-2" title="{{ s.last_success_at | localdt }}">{{ s.last_success_at | reltime or '—' }}</td>
+        <td class="px-3 py-2 text-right {{ 'font-semibold text-red-600' if s.consecutive_failures else '' }}">{{ s.consecutive_failures }}</td>
+        <td class="px-3 py-2 text-right">{{ s.items_last_fetch }}</td>
+        <td class="max-w-md px-3 py-2">
+          {% if s.last_error %}<p class="line-clamp-2 break-words text-xs text-red-700 dark:text-red-400" title="{{ s.last_error }}">{{ s.last_error }}</p>{% endif %}
+          <details class="text-xs">
+            <summary class="cursor-pointer text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                     hx-get="/admin/sources/{{ s.id | urlencode }}/logs" hx-target="next .logs" hx-trigger="click once">Historial</summary>
+            <div class="logs mt-1"></div>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="mt-3 text-xs text-slate-500">Verde: última corrida OK · Amarillo: 1–2 fallos consecutivos · Rojo: ≥ 3 fallos o sin éxito en 24 h. Las fuentes se editan en <code>config/sources.yaml</code>.</p>
+{% endblock %}

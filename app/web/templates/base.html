@@ -35,7 +35,7 @@
                 title="Cambiar tema" aria-label="Cambiar tema">
           <span class="dark:hidden">☾</span><span class="hidden dark:inline">☀</span>
         </button>
-        <span class="hidden text-slate-500 sm:inline dark:text-slate-400">{{ user.name }}</span>
+        <a href="/account/password" class="hidden text-slate-500 hover:underline sm:inline dark:text-slate-400" title="Cambiar contraseña">{{ user.name }}</a>
         <form method="post" action="/logout">
           {{ csrf_input(request) }}
           <button type="submit" class="rounded bg-slate-200 px-2 py-1 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700">Salir</button>

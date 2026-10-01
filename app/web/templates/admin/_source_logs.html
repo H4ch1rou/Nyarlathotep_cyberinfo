@@ -1,0 +1,14 @@
+<table class="w-full text-xs">
+  <tbody>
+    {% for l in logs %}
+    <tr class="align-top">
+      <td class="whitespace-nowrap pr-2 text-slate-500" title="{{ l.started_at | localdt }}">{{ l.started_at | reltime }}</td>
+      <td class="pr-2 {{ 'text-red-600' if l.status == 'error' else 'text-emerald-600' if l.status == 'ok' else 'text-slate-500' }}">{{ l.status }}</td>
+      <td class="pr-2 text-right">{{ l.new_items }}</td>
+      <td class="break-words text-slate-500">{{ l.error or '' }}</td>
+    </tr>
+    {% else %}
+    <tr><td class="text-slate-500">Sin corridas registradas.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
