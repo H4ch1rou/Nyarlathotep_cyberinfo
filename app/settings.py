@@ -17,6 +17,11 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'cyberinfo.db').as_posix()}"
 
+    # Hosts aceptados en la cabecera Host (JSON en el .env: ["noticias.example.com"]).
+    allowed_hosts: list[str] = ["localhost", "127.0.0.1"]
+    # Tamaño máximo del cuerpo de una petición (solo se envían formularios pequeños).
+    max_body_bytes: int = 64 * 1024
+
     # Sesiones (tokens aleatorios guardados en servidor; no requieren clave de firma)
     session_cookie_name: str = "cyberinfo_session"
     cookie_secure: bool = True

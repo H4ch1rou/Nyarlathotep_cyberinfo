@@ -35,6 +35,9 @@ services:
       - "8000"
       - --workers
       - "2"
+      # Confía en X-Forwarded-For solo desde las IPs de FORWARDED_ALLOW_IPS (tu reverse proxy);
+      # así el rate limit del login ve la IP real del cliente.
+      - --proxy-headers
     ports:
       - "8000:8000"
     depends_on:

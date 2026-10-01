@@ -2,17 +2,31 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.log import get_logger, setup_logging
 from app.security.auth import AuthMiddleware
 from app.security.csrf import csrf_protect
 from app.security.deps import LoginRequired
 from app.security.headers import SecurityHeadersMiddleware
-from app.settings import BASE_DIR, get_settings
+from app.security.limits import BodySizeLimitMiddleware
+from app.settings import BASE_DIR, Settings, get_settings
 from app.web.routes import auth
 from app.web.templating import render
 
 log = get_logger("web")
+
+
+def insecure_config_warnings(settings: Settings) -> list[str]:
+    warnings = []
+    if settings.environment == "production":
+        if not settings.cookie_secure:
+            warnings.append("COOKIE_SECURE=false en producción: la cookie de sesión viaja por HTTP")
+        if settings.dev_tailwind_cdn:
+            warnings.append("DEV_TAILWIND_CDN=true en producción: la CSP permite 'unsafe-inline'")
+        if "*" in settings.allowed_hosts:
+            warnings.append("ALLOWED_HOSTS incluye '*': no se valida la cabecera Host")
+    return warnings
 
 
 def create_app() -> FastAPI:
@@ -26,9 +40,15 @@ def create_app() -> FastAPI:
         openapi_url=None,
         dependencies=[Depends(csrf_protect)],
     )
-    # Orden: el último añadido se ejecuta primero. Las cabeceras envuelven todo.
+    for warning in insecure_config_warnings(settings):
+        log.warning("insecure_config", detail=warning)
+
+    # Orden: el último añadido se ejecuta primero.
     app.add_middleware(AuthMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
+    # Rechaza cabeceras Host no esperadas (la comprobación de Origin del CSRF depende de Host).
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
     app.mount(
         "/static", StaticFiles(directory=str(BASE_DIR / "app" / "web" / "static")), name="static"

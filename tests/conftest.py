@@ -13,6 +13,7 @@ os.environ["ENVIRONMENT"] = "test"
 os.environ["LOG_LEVEL"] = "WARNING"
 os.environ["HTTP_MIN_DOMAIN_INTERVAL"] = "0"
 os.environ["HTTP_USE_SYSTEM_TRUST"] = "false"
+os.environ["ALLOWED_HOSTS"] = '["testserver", "localhost"]'
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
