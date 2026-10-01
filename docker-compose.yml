@@ -32,19 +32,20 @@ services:
       - --host
       - 0.0.0.0
       - --port
-      - "8000"
+      - "9080"
       - --workers
       - "2"
       # Confía en X-Forwarded-For solo desde las IPs de FORWARDED_ALLOW_IPS (tu reverse proxy);
       # así el rate limit del login ve la IP real del cliente.
       - --proxy-headers
     ports:
-      - "8000:8000"
+      # Puerto del host configurable (por defecto 9080) para no chocar con otros contenedores.
+      - "${WEB_PORT:-9080}:9080"
     depends_on:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz').status == 200 else 1)"]
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9080/healthz').status == 200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3

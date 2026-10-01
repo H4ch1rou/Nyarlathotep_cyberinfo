@@ -81,7 +81,7 @@ docker compose up --build -d
 docker compose exec web python -m app.cli create-admin --email admin@example.com
 ```
 
-Abre <http://localhost:8000> e ingresa. El worker lanza una ingesta al arrancar, así que las
+Abre <http://localhost:9080> e ingresa. El worker lanza una ingesta al arrancar, así que las
 noticias aparecen en uno o dos minutos. Logs:
 
 ```bash
@@ -91,6 +91,10 @@ docker compose logs -f web
 
 Notas:
 
+- **Puertos:** el único servicio que publica un puerto es `web`. Escucha en `9080` dentro del
+  contenedor y se publica en el host en `WEB_PORT` (por defecto `9080`). Para evitar choques
+  con otros contenedores, cambia `WEB_PORT` en `.env` por otro puerto libre mayor que 9000.
+  `worker` y `migrate` no exponen puertos, y SQLite es un archivo, no un servicio de red.
 - La base vive en el volumen nombrado `cyberinfo-data`. No se usa un bind mount porque SQLite
   en modo WAL necesita bloqueos fiables, y estos fallan en carpetas compartidas de
   Windows/macOS.

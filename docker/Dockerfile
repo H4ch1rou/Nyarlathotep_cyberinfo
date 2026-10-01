@@ -41,5 +41,5 @@ COPY --from=css /build/app.css ./app/web/static/app.css
 RUN mkdir -p /srv/data && chown -R app:app /srv/data
 USER app
 
-EXPOSE 8000
-CMD ["uvicorn", "app.web.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]
+EXPOSE 9080
+CMD ["uvicorn", "app.web.main:app", "--host", "0.0.0.0", "--port", "9080", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]

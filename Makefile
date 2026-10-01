@@ -16,7 +16,7 @@ migrate:
 	$(PY) -m alembic upgrade head
 
 run: css migrate
-	$(PY) -m uvicorn app.web.main:app --reload --port 8000
+	$(PY) -m uvicorn app.web.main:app --reload --port 9080
 
 worker:
 	$(PY) -m app.worker

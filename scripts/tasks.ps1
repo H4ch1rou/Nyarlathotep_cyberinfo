@@ -16,7 +16,7 @@ switch ($Task) {
     "run"         {
         & $tw -i tailwind/input.css -o app/web/static/app.css --minify
         & $py -m alembic upgrade head
-        & $py -m uvicorn app.web.main:app --reload --port 8000
+        & $py -m uvicorn app.web.main:app --reload --port 9080
     }
     "worker"      { & $py -m app.worker }
     "test"        { & $py -m pytest }
