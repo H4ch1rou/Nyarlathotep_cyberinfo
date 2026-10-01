@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     dev_tailwind_cdn: bool = False
 
     page_size: int = 30
+    # Zona horaria para mostrar fechas y para el filtro "hoy".
+    display_timezone: str = "America/Santiago"
 
     @property
     def is_sqlite(self) -> bool:

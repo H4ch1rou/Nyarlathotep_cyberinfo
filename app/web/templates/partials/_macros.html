@@ -1,0 +1,29 @@
+{# Clases literales (Tailwind las detecta en build). #}
+{% macro crit_badge(level) -%}
+  {%- if level == 'critical' -%}
+  <span class="chip bg-red-600 text-white">Crítica</span>
+  {%- elif level == 'high' -%}
+  <span class="chip bg-amber-500 text-white dark:bg-amber-600">Alta</span>
+  {%- else -%}
+  <span class="chip bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Normal</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro kev_badge() -%}
+  <span class="chip bg-red-100 text-red-800 ring-1 ring-red-300 dark:bg-red-950 dark:text-red-300 dark:ring-red-800" title="En el catálogo KEV de CISA (explotación conocida)">KEV</span>
+{%- endmacro %}
+
+{% macro action_button(article_id, action, active, label_on, label_off, icon) -%}
+  <button type="button"
+          hx-post="/articles/{{ article_id }}/state"
+          hx-vals='{{ {"action": action} | tojson }}'
+          hx-target="#article-{{ article_id }}"
+          hx-swap="outerHTML"
+          aria-pressed="{{ 'true' if active else 'false' }}"
+          title="{{ label_on if active else label_off }}"
+          aria-label="{{ label_on if active else label_off }}"
+          class="rounded px-2 py-1 text-base leading-none transition hover:bg-slate-200 dark:hover:bg-slate-800
+                 {{ 'text-amber-500' if active and action == 'favorite' else '' }}
+                 {{ 'text-emerald-600 dark:text-emerald-400' if active and action == 'read' else '' }}
+                 {{ 'text-slate-400' if not active else '' }}">{{ icon }}</button>
+{%- endmacro %}

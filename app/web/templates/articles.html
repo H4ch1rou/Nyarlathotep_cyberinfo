@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Noticias · Nyarlathotep_cyberinfo{% endblock %}
+
+{% macro checkbox(name, value, label, checked) -%}
+<label class="flex cursor-pointer items-center gap-2 py-0.5">
+  <input type="checkbox" name="{{ name }}" value="{{ value }}" {{ 'checked' if checked }}
+         class="h-4 w-4 rounded border-slate-300 accent-emerald-600 dark:border-slate-600">
+  <span class="truncate">{{ label }}</span>
+</label>
+{%- endmacro %}
+
+{% macro group(title, open=false) -%}
+<details class="border-b border-slate-200 py-2 dark:border-slate-800" {{ 'open' if open }}>
+  <summary class="cursor-pointer select-none py-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ title }}</summary>
+  <div class="mt-1 text-sm">{{ caller() }}</div>
+</details>
+{%- endmacro %}
+
+{% block content %}
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+  <form id="filters" method="get" action="/" class="contents"
+        hx-get="/" hx-target="#results" hx-swap="outerHTML" hx-push-url="true"
+        hx-indicator="#results-indicator"
+        hx-trigger="change, submit, input changed delay:450ms from:#q">
+
+    {# Barra superior: búsqueda, estado y orden #}
+    <div class="flex flex-col gap-3 lg:col-span-2 sm:flex-row sm:items-center">
+      <label class="relative flex-1">
+        <span class="sr-only">Buscar</span>
+        <input id="q" type="search" name="q" value="{{ filters.q }}" maxlength="200"
+               placeholder="Buscar texto o CVE (p. ej. CVE-2024-3400)…"
+               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+      </label>
+      <fieldset class="flex flex-wrap gap-1 text-sm">
+        <legend class="sr-only">Estado</legend>
+        {% for key, label in LABELS.state.items() %}
+        <label class="cursor-pointer">
+          <input type="radio" name="state" value="{{ key }}" class="peer sr-only" {{ 'checked' if filters.state == key }}>
+          <span class="block rounded-full bg-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-300 peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:peer-checked:bg-emerald-600">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      <label class="text-sm">
+        <span class="sr-only">Ordenar</span>
+        <select name="sort" class="rounded-lg border border-slate-300 bg-white px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
+          <option value="date" {{ 'selected' if filters.sort == 'date' }}>Más recientes</option>
+          <option value="criticality" {{ 'selected' if filters.sort == 'criticality' }}>Criticidad</option>
+        </select>
+      </label>
+    </div>
+
+    {# Panel lateral de filtros #}
+    <aside class="lg:sticky lg:top-20 lg:self-start">
+      <details class="rounded-lg border border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 lg:[&>summary]:hidden" open>
+        <summary class="cursor-pointer py-3 text-sm font-medium">Filtros</summary>
+
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 py-3 text-sm dark:border-slate-800">
+          <label class="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" name="kev" value="1" {{ 'checked' if filters.kev }} class="h-4 w-4 accent-red-600">
+            <span>Solo KEV</span>
+          </label>
+        </div>
+
+        {% call group("Criticidad", open=true) %}
+          {% for key in ["critical", "high", "normal"] %}{{ checkbox("crit", key, LABELS.crit[key], key in filters.criticalities) }}{% endfor %}
+        {% endcall %}
+
+        {% call group("Fecha", open=true) %}
+          <div class="flex flex-wrap gap-1">
+            {% for key, label in [("", "Todo"), ("today", "Hoy"), ("7d", "7 días"), ("30d", "30 días")] %}
+            <label class="cursor-pointer">
+              <input type="radio" name="range" value="{{ key }}" class="peer sr-only" {{ 'checked' if filters.range == key }}>
+              <span class="block rounded bg-slate-100 px-2 py-1 text-xs peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 dark:bg-slate-800">{{ label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <label>Desde<input type="date" name="from" value="{{ filters.date_from or '' }}" class="mt-0.5 w-full rounded border border-slate-300 bg-white px-1 py-1 dark:border-slate-700 dark:bg-slate-950"></label>
+            <label>Hasta<input type="date" name="to" value="{{ filters.date_to or '' }}" class="mt-0.5 w-full rounded border border-slate-300 bg-white px-1 py-1 dark:border-slate-700 dark:bg-slate-950"></label>
+          </div>
+        {% endcall %}
+
+        {% call group("Categoría", open=true) %}
+          {% for c in categories %}{{ checkbox("category", c.slug, c.name, c.slug in filters.categories) }}{% endfor %}
+        {% endcall %}
+
+        {% call group("Tipo") %}
+          {% for key, label in LABELS.type.items() %}{{ checkbox("type", key, label, key in filters.types) }}{% endfor %}
+        {% endcall %}
+
+        {% call group("Región") %}
+          {% for key, label in LABELS.region.items() %}{{ checkbox("region", key, label, key in filters.regions) }}{% endfor %}
+        {% endcall %}
+
+        {% call group("Idioma") %}
+          {% for key, label in LABELS.lang.items() %}{{ checkbox("lang", key, label, key in filters.languages) }}{% endfor %}
+        {% endcall %}
+
+        {% call group("Fuente", open=filters.sources|length > 0) %}
+          <div class="max-h-64 overflow-y-auto pr-1">
+            {% for s in sources %}{{ checkbox("source", s.id, s.name, s.id in filters.sources) }}{% endfor %}
+          </div>
+        {% endcall %}
+
+        <noscript>
+          <button type="submit" class="my-3 w-full rounded bg-emerald-600 px-3 py-2 text-sm text-white">Aplicar</button>
+        </noscript>
+      </details>
+    </aside>
+  </form>
+
+  {% include "partials/_results.html" %}
+</div>
+{% endblock %}

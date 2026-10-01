@@ -1,0 +1,10 @@
+{% for item in items %}
+{% include "partials/_item.html" %}
+{% endfor %}
+{% if has_more %}
+<div id="load-more" hx-get="/?{{ next_qs }}" hx-trigger="revealed" hx-target="this" hx-swap="outerHTML"
+     class="py-6 text-center text-sm text-slate-500">
+  <span class="htmx-indicator">Cargando más…</span>
+  <a href="/?{{ next_qs }}" class="hover:underline">Más resultados</a>
+</div>
+{% endif %}

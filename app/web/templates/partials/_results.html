@@ -1,0 +1,21 @@
+<section id="results" class="min-w-0">
+  <div class="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+    <span>{{ total }} resultado{{ '' if total == 1 else 's' }} · {{ LABELS.state[filters.state] | lower }}</span>
+    {% if filters.active_count %}
+    <span aria-hidden="true">·</span>
+    <a href="/?{{ filters.query_string(sources=[], languages=[], categories=[], types=[], criticalities=[], regions=[], range='', date_from=None, date_to=None, q='', kev=False, page=1) }}"
+       class="text-emerald-700 hover:underline dark:text-emerald-400">Limpiar {{ filters.active_count }} filtro{{ '' if filters.active_count == 1 else 's' }}</a>
+    {% endif %}
+    <span class="htmx-indicator ml-auto" id="results-indicator">Actualizando…</span>
+  </div>
+
+  <div id="article-list" class="space-y-3">
+    {% include "partials/_items.html" %}
+  </div>
+
+  {% if not items %}
+  <div class="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400">
+    No hay noticias que coincidan con estos filtros.
+  </div>
+  {% endif %}
+</section>

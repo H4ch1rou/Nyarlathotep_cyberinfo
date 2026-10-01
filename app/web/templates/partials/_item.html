@@ -1,0 +1,77 @@
+{% from "partials/_macros.html" import crit_badge, kev_badge, action_button %}
+{% set a = item.article %}
+{% if item.is_dismissed %}
+<article id="article-{{ a.id }}" class="flex items-center gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-2 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+  <span class="truncate">Descartada: {{ a.title }}</span>
+  <button type="button" class="ml-auto shrink-0 text-emerald-700 hover:underline dark:text-emerald-400"
+          hx-post="/articles/{{ a.id }}/state" hx-vals='{{ {"action": "dismiss"} | tojson }}'
+          hx-target="#article-{{ a.id }}" hx-swap="outerHTML">Deshacer</button>
+</article>
+{% else %}
+<article id="article-{{ a.id }}"
+         class="rounded-lg border bg-white p-4 shadow-sm dark:bg-slate-900
+                {{ 'border-red-300 dark:border-red-900' if a.criticality == 'critical' else 'border-slate-200 dark:border-slate-800' }}
+                {{ 'opacity-60' if item.is_read else '' }}">
+  <div class="flex gap-3">
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+        {{ crit_badge(a.criticality) }}
+        {% if a.in_kev %}{{ kev_badge() }}{% endif %}
+        <span class="font-medium text-slate-700 dark:text-slate-300">{{ a.source.name }}</span>
+        <span aria-hidden="true">·</span>
+        <time datetime="{{ a.published_at.isoformat() }}" title="{{ a.published_at | localdt }}">{{ a.published_at | reltime }}</time>
+        <span aria-hidden="true">·</span>
+        <span>{{ LABELS.type[a.type] }}</span>
+        {% if a.region != 'global' %}
+        <span class="chip bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">{{ LABELS.region[a.region] }}</span>
+        {% endif %}
+        <span class="uppercase">{{ a.language }}</span>
+      </div>
+
+      <h2 class="mt-1 text-base font-semibold leading-snug">
+        <a href="{{ a.url | safe_href }}" target="_blank" rel="noopener noreferrer"
+           class="hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">{{ a.title }}</a>
+      </h2>
+
+      {% if a.summary %}
+      <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ a.summary }}</p>
+      {% endif %}
+
+      {% if a.categories or a.cves %}
+      <div class="mt-2 flex flex-wrap gap-1.5">
+        {% for c in a.categories %}
+        <a href="/?category={{ c.slug | urlencode }}" class="chip bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900">{{ c.name }}</a>
+        {% endfor %}
+        {% for cve in a.cves %}
+        <a href="/?q={{ cve.id | urlencode }}&amp;state=all"
+           class="chip font-mono {{ 'bg-red-50 text-red-800 ring-1 ring-red-200 dark:bg-red-950 dark:text-red-300 dark:ring-red-900' if cve.in_kev else 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }}"
+           title="{{ 'En KEV desde ' ~ cve.kev_date_added if cve.in_kev else 'No está en KEV' }}">{{ cve.id }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if item.also_in %}
+      <details class="mt-2 text-sm">
+        <summary class="cursor-pointer select-none text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+          También en: {{ item.also_in | map(attribute='source.name') | unique | join(', ') }}
+        </summary>
+        <ul class="mt-1 space-y-1 border-l-2 border-slate-200 pl-3 dark:border-slate-700">
+          {% for other in item.also_in %}
+          <li>
+            <a href="{{ other.url | safe_href }}" target="_blank" rel="noopener noreferrer" class="hover:underline">{{ other.title }}</a>
+            <span class="text-xs text-slate-500">— {{ other.source.name }}, {{ other.published_at | reltime }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+
+    <div class="flex shrink-0 flex-col items-center gap-1">
+      {{ action_button(a.id, 'favorite', item.is_favorite, 'Quitar de favoritas', 'Marcar como favorita', '★') }}
+      {{ action_button(a.id, 'read', item.is_read, 'Marcar como no leída', 'Marcar como leída', '✓') }}
+      {{ action_button(a.id, 'dismiss', false, 'Restaurar', 'Descartar', '✕') }}
+    </div>
+  </div>
+</article>
+{% endif %}

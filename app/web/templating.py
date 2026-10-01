@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
@@ -54,7 +55,34 @@ def csrf_input(request: Request) -> Markup:
     return Markup('<input type="hidden" name="csrf_token" value="{}">').format(token)
 
 
+def local_datetime(value: datetime | None) -> str:
+    if value is None:
+        return ""
+    return value.astimezone(ZoneInfo(get_settings().display_timezone)).strftime("%d-%m-%Y %H:%M")
+
+
+LABELS = {
+    "type": {
+        "news": "Noticia",
+        "research": "Research",
+        "official_alert": "Alerta oficial",
+        "community": "Comunidad",
+    },
+    "region": {"global": "Global", "chile": "Chile", "latam": "LATAM", "es": "España"},
+    "crit": {"critical": "Crítica", "high": "Alta", "normal": "Normal"},
+    "lang": {"en": "Inglés", "es": "Español"},
+    "state": {
+        "unread": "No leídas",
+        "favorites": "Favoritas",
+        "read": "Leídas",
+        "dismissed": "Descartadas",
+        "all": "Todas",
+    },
+}
+
 templates.env.filters["reltime"] = relative_time
+templates.env.filters["localdt"] = local_datetime
+templates.env.globals["LABELS"] = LABELS
 templates.env.filters["safe_href"] = safe_href
 templates.env.globals["csrf_input"] = csrf_input
 templates.env.globals["theme_class"] = theme_class
