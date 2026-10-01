@@ -75,8 +75,8 @@ Requisitos: Docker con Compose v2.
 
 ```bash
 cp .env.example .env
-# Edita .env (ver "Configuración"). Para probar por http en una IP o un dominio distinto de
-# localhost:  COOKIE_SECURE=false  y  ALLOWED_HOSTS=["<ip-o-dominio>", "localhost"]
+# Edita .env (ver "Configuración"). Para probar por http (sin TLS) desde otra IP o dominio:
+# COOKIE_SECURE=false
 docker compose up --build -d
 docker compose exec web python -m app.cli create-admin --email admin@example.com
 ```
@@ -148,7 +148,7 @@ Ver `.env.example`.
 |---|---|---|
 | `ENVIRONMENT` | `production` | En `production`, la app advierte en los logs si detecta una configuración insegura |
 | `DATABASE_URL` | `sqlite:///./data/cyberinfo.db` | Cualquier URL de SQLAlchemy |
-| `ALLOWED_HOSTS` | `["localhost","127.0.0.1"]` | Valores aceptados en la cabecera Host (lista JSON) |
+| `ALLOWED_HOSTS` | `["*"]` | Hosts aceptados en la cabecera Host. `*` = cualquiera; para restringir, una lista JSON |
 | `COOKIE_SECURE` | `true` | `false` solo para desarrollo por http |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` | `120` / `168` | Expiración de la sesión |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_MINUTES` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` / `15` | Rate limit del login |
@@ -255,7 +255,7 @@ Con PostgreSQL puedes escalar `web` horizontalmente. El worker sigue siendo una 
 | SSRF | Allowlist de dominios de `sources.yaml`; la IP se valida **al conectar** (backend de red de httpcore) y se rechazan las privadas, loopback, link-local, reservadas y multicast; las redirecciones son manuales y se revalidan; solo puertos 80/443 y sin credenciales en la URL |
 | Fetching | Timeouts, tamaño máximo contado tras descomprimir, User-Agent identificable, intervalo por dominio, `robots.txt` y `Crawl-delay`, ETag/If-Modified-Since |
 | Cabeceras | CSP estricta (`script-src 'self'`, `style-src 'self'`, sin `unsafe-inline` ni `unsafe-eval`; HTMX con `allowEval:false`), `frame-ancestors 'none'`, X-Frame-Options, nosniff, Referrer-Policy, COOP/CORP, HSTS (con `COOKIE_SECURE`) y `no-store` en HTML |
-| Peticiones | `TrustedHostMiddleware` y límite de 64 KB en el cuerpo |
+| Peticiones | Límite de 64 KB en el cuerpo; `TrustedHostMiddleware` si se restringe `ALLOWED_HOSTS` |
 | Secretos | Solo en variables de entorno; `.env` está en `.gitignore` y `.dockerignore`; no hay secretos en el código |
 | Contenedor | Usuario no root, FS de solo lectura, `cap_drop: ALL`, `no-new-privileges` |
 

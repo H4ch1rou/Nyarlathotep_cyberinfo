@@ -24,8 +24,6 @@ def insecure_config_warnings(settings: Settings) -> list[str]:
             warnings.append("COOKIE_SECURE=false en producción: la cookie de sesión viaja por HTTP")
         if settings.dev_tailwind_cdn:
             warnings.append("DEV_TAILWIND_CDN=true en producción: la CSP permite 'unsafe-inline'")
-        if "*" in settings.allowed_hosts:
-            warnings.append("ALLOWED_HOSTS incluye '*': no se valida la cabecera Host")
     return warnings
 
 
@@ -47,7 +45,8 @@ def create_app() -> FastAPI:
     app.add_middleware(AuthMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
-    # Rechaza cabeceras Host no esperadas (la comprobación de Origin del CSRF depende de Host).
+    # Con ALLOWED_HOSTS=["*"] (por defecto) se acepta cualquier Host; si se restringe, se
+    # rechazan cabeceras Host no esperadas.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
     app.mount(

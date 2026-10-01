@@ -17,8 +17,9 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'cyberinfo.db').as_posix()}"
 
-    # Hosts aceptados en la cabecera Host (JSON en el .env: ["noticias.example.com"]).
-    allowed_hosts: list[str] = ["localhost", "127.0.0.1"]
+    # Hosts aceptados en la cabecera Host. Por defecto "*" (cualquier IP o dominio). Para
+    # restringirlo, define en el .env una lista JSON, p. ej. ["noticias.example.com"].
+    allowed_hosts: list[str] = ["*"]
     # Tamaño máximo del cuerpo de una petición (solo se envían formularios pequeños).
     max_body_bytes: int = 64 * 1024
 

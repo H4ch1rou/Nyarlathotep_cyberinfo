@@ -136,6 +136,6 @@ def test_insecure_config_warnings():
     bad = Settings(
         environment="production", cookie_secure=False, dev_tailwind_cdn=True, allowed_hosts=["*"]
     )
-    assert len(insecure_config_warnings(bad)) == 3
+    assert len(insecure_config_warnings(bad)) == 2
     good = Settings(environment="production", cookie_secure=True, allowed_hosts=["x.example"])
     assert insecure_config_warnings(good) == []
