@@ -1,0 +1,13 @@
+.git
+.venv
+.tools
+.env
+data
+tests
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.db
+*.db-wal
+*.db-shm
+app/web/static/app.css

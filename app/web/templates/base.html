@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es" class="{{ theme_class(request) }}" data-theme="{{ user.theme if user else 'system' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "selfRequestsOnly": true}'>
+  <title>{% block title %}Nyarlathotep_cyberinfo{% endblock %}</title>
+  {% if settings.dev_tailwind_cdn %}
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{{ url_for('static', path='tailwind-dev-config.js') }}"></script>
+  {% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <script src="{{ url_for('static', path='theme.js') }}"></script>
+  <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+      hx-headers='{{ {"X-CSRF-Token": request.state.csrf_token} | tojson }}'>
+  <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+    <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
+      <a href="/" class="font-semibold tracking-tight">
+        <span class="text-emerald-600 dark:text-emerald-400">Nyarlathotep</span>_cyberinfo
+      </a>
+      {% if user %}
+      <nav class="flex items-center gap-3 text-sm">
+        <a href="/" class="hover:underline">Noticias</a>
+        {% if user.role == 'admin' %}
+        <a href="/admin/sources" class="hover:underline">Fuentes</a>
+        <a href="/admin/users" class="hover:underline">Usuarios</a>
+        {% endif %}
+      </nav>
+      <div class="ml-auto flex items-center gap-3 text-sm">
+        <button type="button" id="theme-toggle" data-current="{{ user.theme }}"
+                class="rounded border border-slate-300 px-2 py-1 dark:border-slate-700"
+                title="Cambiar tema" aria-label="Cambiar tema">
+          <span class="dark:hidden">☾</span><span class="hidden dark:inline">☀</span>
+        </button>
+        <span class="hidden text-slate-500 sm:inline dark:text-slate-400">{{ user.name }}</span>
+        <form method="post" action="/logout">
+          {{ csrf_input(request) }}
+          <button type="submit" class="rounded bg-slate-200 px-2 py-1 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700">Salir</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main class="mx-auto max-w-6xl px-4 py-6">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

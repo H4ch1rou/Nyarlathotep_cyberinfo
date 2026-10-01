@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Escanea plantillas y JS (las clases se generan en build, sin CSS inline: CSP estricta). */
+@source "../app/web/templates";
+@source "../app/web/static/app.js";
+
+/* Modo oscuro por clase en <html>, controlado por la preferencia del usuario. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer components {
+  .chip {
+    @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+  }
+  .htmx-indicator {
+    opacity: 0;
+    transition: opacity 200ms ease-in;
+  }
+  .htmx-request .htmx-indicator,
+  .htmx-request.htmx-indicator {
+    opacity: 1;
+  }
+}

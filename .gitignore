@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.tools/
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+app/web/static/app.css

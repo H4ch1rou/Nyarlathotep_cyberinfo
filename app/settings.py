@@ -1,0 +1,64 @@
+"""Configuración de la aplicación vía variables de entorno (pydantic-settings)."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "Nyarlathotep_cyberinfo"
+    environment: str = "production"  # production | development | test
+    log_level: str = "INFO"
+
+    database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'cyberinfo.db').as_posix()}"
+
+    # Sesiones (tokens aleatorios guardados en servidor; no requieren clave de firma)
+    session_cookie_name: str = "cyberinfo_session"
+    cookie_secure: bool = True
+    session_idle_minutes: int = 120
+    session_absolute_hours: int = 24 * 7
+
+    # Login / rate limiting
+    login_max_attempts: int = 5
+    login_lockout_minutes: int = 15
+    login_window_minutes: int = 15
+
+    # Ingesta
+    sources_file: Path = BASE_DIR / "config" / "sources.yaml"
+    rules_file: Path = BASE_DIR / "config" / "rules.yaml"
+    ingest_interval_minutes: int = 60
+    ingest_queue_poll_seconds: int = 15
+    http_connect_timeout: float = 10.0
+    http_read_timeout: float = 20.0
+    http_max_bytes: int = 5 * 1024 * 1024
+    http_max_redirects: int = 5
+    http_min_domain_interval: float = 2.0
+    http_user_agent: str = (
+        "Nyarlathotep_cyberinfo/0.1 (+https://github.com/; agregador de noticias de seguridad)"
+    )
+    kev_url: str = (
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+    )
+    # Hosts adicionales permitidos para el fetcher (además de los dominios de sources.yaml).
+    extra_allowed_hosts: list[str] = ["www.cisa.gov"]
+
+    summary_max_chars: int = 300
+
+    # Solo desarrollo: usar el CDN "play" de Tailwind (relaja la CSP con 'unsafe-inline').
+    dev_tailwind_cdn: bool = False
+
+    page_size: int = 30
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

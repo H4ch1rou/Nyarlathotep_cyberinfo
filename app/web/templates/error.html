@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Error {{ status }}{% endblock %}
+{% block content %}
+<div class="mx-auto mt-16 max-w-md text-center">
+  <p class="text-5xl font-bold text-slate-300 dark:text-slate-700">{{ status }}</p>
+  <p class="mt-4">{{ detail }}</p>
+  <a href="/" class="mt-6 inline-block text-emerald-600 hover:underline dark:text-emerald-400">Volver al inicio</a>
+</div>
+{% endblock %}
