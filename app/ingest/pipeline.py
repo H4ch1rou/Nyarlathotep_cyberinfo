@@ -6,10 +6,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from app.classify.classifier import apply_classification, build_classifier
+from app.classify.rules import get_rules
 from app.db import SessionLocal
+from app.dedup.cluster import assign_cluster
 from app.ingest.http import HTML_ACCEPT, FetchError, HostPolicy, SafeFetcher
 from app.ingest.items import RawItem
 from app.ingest.kev import KevResult, update_kev
@@ -19,7 +22,8 @@ from app.ingest.scrape import first_paragraph, parse_listing
 from app.ingest.sources import ScrapeConfig, sync_sources
 from app.ingest.summarizer import Summarizer, SummaryInput, get_summarizer
 from app.log import get_logger
-from app.models import Article, FetchLog, Source, utcnow
+from app.models import Article, FetchLog, Source, StoryCluster, article_cve, utcnow
+from app.notify import on_critical_article
 from app.settings import get_settings
 
 log = get_logger("ingest")
@@ -95,6 +99,9 @@ def ingest_source(
         else:
             items, not_modified = _fetch_rss(fetcher, source)
         new_articles = [] if not_modified else _store_items(db, fetcher, source, items, summarizer)
+        if new_articles:
+            # En la misma transacción: los artículos se guardan ya clasificados y agrupados.
+            on_new_articles(db, new_articles)
         status = "not_modified" if not_modified else "ok"
         source.last_fetch_at = utcnow()
         source.last_success_at = source.last_fetch_at
@@ -105,8 +112,9 @@ def ingest_source(
         fetch_log.new_items = len(new_articles)
         fetch_log.finished_at = utcnow()
         db.commit()
-        if new_articles:
-            on_new_articles(db, new_articles)
+        for article in new_articles:
+            if article.criticality == "critical":
+                on_critical_article(article)
         log.info(
             "source_fetched",
             source=source_id,
@@ -252,12 +260,64 @@ def _article_first_paragraph(fetcher: SafeFetcher, url: str) -> str | None:
 
 # --- Puntos de extensión (clasificación y deduplicación, fase 3) -----------------------------
 def on_new_articles(db: Session, articles: list[Article]) -> None:
-    """Se invoca tras guardar artículos nuevos de una fuente."""
+    """Clasifica y agrupa los artículos nuevos de una fuente (sin commit)."""
+    clf = build_classifier(db)
+    for article in articles:
+        apply_classification(db, article, clf)
+    db.flush()
+    for article in articles:
+        assign_cluster(db, article, clf.rules.dedup)
 
 
-def on_kev_changed(db: Session, cve_ids: set[str]) -> None:
-    """Se invoca cuando CVEs entran o salen del KEV."""
+def on_kev_changed(db: Session, cve_ids: set[str]) -> int:
+    """Reclasifica los artículos cuyos CVEs entraron o salieron del KEV."""
+    articles = db.scalars(
+        select(Article)
+        .join(article_cve, article_cve.c.article_id == Article.id)
+        .where(article_cve.c.cve_id.in_(list(cve_ids)))
+        .distinct()
+    ).all()
+    if not articles:
+        return 0
+    clf = build_classifier(db)
+    for article in articles:
+        apply_classification(db, article, clf)
+    db.commit()
+    log.info("kev_reclassified", articles=len(articles))
+    return len(articles)
 
 
-def reclassify_all(db: Session) -> int:
-    return 0
+def reclassify_all(db: Session, batch_size: int = 500) -> int:
+    """Reclasifica todo (tras cambiar rules.yaml). No rehace los clusters existentes."""
+    get_rules.cache_clear()
+    clf = build_classifier(db)
+    total = 0
+    last_id = 0
+    while True:
+        batch = db.scalars(
+            select(Article).where(Article.id > last_id).order_by(Article.id).limit(batch_size)
+        ).all()
+        if not batch:
+            break
+        for article in batch:
+            apply_classification(db, article, clf)
+        db.commit()
+        total += len(batch)
+        last_id = batch[-1].id
+    log.info("reclassified_all", articles=total)
+    return total
+
+
+def recluster_all(db: Session) -> int:
+    """Rehace todos los clusters en orden cronológico (tras cambiar las reglas de dedup)."""
+    rules = get_rules().dedup
+    db.execute(update(Article).values(cluster_id=None, is_cluster_primary=True))
+    db.execute(delete(StoryCluster))
+    db.commit()
+    clustered = 0
+    for article in db.scalars(select(Article).order_by(Article.published_at, Article.id)).all():
+        if assign_cluster(db, article, rules) is not None:
+            clustered += 1
+    db.commit()
+    log.info("reclustered_all", clustered=clustered)
+    return clustered

@@ -63,12 +63,14 @@ def cmd_ingest_now(args: argparse.Namespace) -> None:
     print(f"KEV: {summary.kev}")
 
 
-def cmd_reclassify(_args: argparse.Namespace) -> None:
-    from app.ingest.pipeline import reclassify_all
+def cmd_reclassify(args: argparse.Namespace) -> None:
+    from app.ingest.pipeline import reclassify_all, recluster_all
 
     with SessionLocal() as db:
         n = reclassify_all(db)
-    print(f"{n} artículos reclasificados.")
+        print(f"{n} artículos reclasificados.")
+        if args.recluster:
+            print(f"{recluster_all(db)} artículos agrupados en clusters.")
 
 
 def cmd_check_feeds(_args: argparse.Namespace) -> None:
@@ -98,9 +100,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--source", action="append", help="Limitar a una fuente (repetible)")
     p.set_defaults(func=cmd_ingest_now)
 
-    sub.add_parser("reclassify", help="Reclasifica todos los artículos").set_defaults(
-        func=cmd_reclassify
-    )
+    p = sub.add_parser("reclassify", help="Reclasifica todos los artículos (tras editar rules)")
+    p.add_argument("--recluster", action="store_true", help="Rehace también la deduplicación")
+    p.set_defaults(func=cmd_reclassify)
     sub.add_parser("check-feeds", help="Verifica en vivo cada feed configurado").set_defaults(
         func=cmd_check_feeds
     )

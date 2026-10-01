@@ -1,0 +1,135 @@
+# Reglas de clasificación (sin IA). Se aplican sobre título + resumen.
+#
+# Sintaxis de palabras clave:
+#   - Sin distinción de mayúsculas ni de tildes ("explotacion" == "explotación").
+#   - Con límites de palabra: "rat" no coincide con "pirate".
+#   - Espacios y guiones son intercambiables: "zero-day" coincide con "zero day" y "zeroday".
+#   - Un "*" al final de una palabra permite sufijos: "vulnerabilit*" → vulnerability,
+#     vulnerabilities; "campana* fraudulenta*" → "campañas fraudulentas".
+#   - Prefijo "re:" para una expresión regular (se aplica sobre texto sin tildes, en minúsculas).
+#
+# Tras editar este archivo: python -m app.cli reclassify
+
+categories:
+  - slug: ransomware
+    name: Ransomware
+    keywords: [ransomware*, ransom, "pago de rescate", extorsion*, extortion*, lockbit, alphv, blackcat,
+               akira, clop, cl0p, "black basta", qilin, rhysida, ransomhub, "double extortion",
+               "doble extorsion", "cifrado de archivos"]
+
+  - slug: vulnerabilidad
+    name: Vulnerabilidad / CVE
+    keywords: [vulnerabilit*, vulnerabilidad*, vulnerable, cve, "zero-day*", "0-day*", "dia cero",
+               exploit*, explotacion, explotad*, "patch tuesday", patch*, parche*,
+               "security update*", "security advisor*", "actualizacion* de seguridad",
+               rce, "remote code execution", "ejecucion remota", "privilege escalation",
+               "escalada de privilegios", "sql injection", "inyeccion sql", xss,
+               "buffer overflow", "desbordamiento de bufer", "authentication bypass",
+               "omision de autenticacion", flaw*, "security bug*"]
+
+  - slug: filtracion-datos
+    name: Filtración de datos / breach
+    keywords: [breach*, "data leak*", leaked, filtracion*, filtrad*, "fuga de datos",
+               "fuga de informacion", "brecha de datos", "brecha de seguridad", "exposed data",
+               "data exposure", "stolen data", "datos robados", "datos expuestos",
+               "datos personales expuestos", "records exposed", "registros expuestos"]
+
+  - slug: apt
+    name: APT / estado-nación
+    keywords: ['re:\bapt\s?-?\d{1,3}\b', "nation-state", "state-sponsored", "state-backed",
+               "estado-nacion", "estado nacion", "patrocinad* por el estado", lazarus, kimsuky,
+               "fancy bear", "cozy bear", sandworm, turla, 're:\b\w+ typhoon\b',
+               're:\b\w+ (?:bear|panda|chollima|kitten)\b', "apt group*", "grupo apt",
+               espionage, "cyber espionage", cyberespionage, espionaje, ciberespionaje]
+
+  - slug: malware
+    name: Malware
+    keywords: [malware*, trojan*, troyano*, backdoor*, "puerta trasera", infostealer*, stealer*,
+               botnet*, "remote access trojan*", 're:\brats?\b', worm*, gusano*, rootkit*,
+               spyware*, keylogger*, "codigo malicioso", wiper*, cryptominer*, criptominer*,
+               "malicious code", loader]
+
+  - slug: phishing
+    name: Phishing
+    keywords: [phishing, smishing, vishing, quishing, "spear-phishing", "suplantacion de identidad",
+               "credential harvesting", "business email compromise", "correo* fraudulento*",
+               "campana* fraudulenta*", fraudulent, scam*, estafa*]
+
+  - slug: cadena-suministro
+    name: Cadena de suministro
+    keywords: ["supply chain", "cadena de suministro", "software supply chain", npm, pypi,
+               "malicious package*", "paquete* malicioso*", "dependency confusion", typosquat*,
+               "github action*", "open source package*", "xz utils", solarwinds]
+
+  - slug: cloud
+    name: Cloud
+    keywords: [cloud, nube, aws, azure, "google cloud", gcp, "microsoft 365", "office 365", m365,
+               kubernetes, k8s, saas, "s3 bucket*", "entra id", okta, snowflake]
+
+  - slug: ics-ot
+    name: ICS / OT
+    keywords: [ics, scada, "operational technology", "tecnologia operacional", "ot network*",
+               plc*, "industrial control*", "control industrial", "sistemas industriales",
+               "critical infrastructure", "infraestructura critica", modbus, hmi,
+               "schneider electric", rockwell, "siemens"]
+
+  - slug: movil
+    name: Móvil
+    keywords: [android, ios, iphone, ipad, mobile, movil*, smartphone*, "google play",
+               "app store", apk]
+
+  - slug: ia
+    name: IA
+    keywords: [ai, "artificial intelligence", "inteligencia artificial", ia, llm*, chatgpt,
+               openai, gemini, copilot, "machine learning", "aprendizaje automatico", deepfake*,
+               "prompt injection", "inyeccion de prompts", genai, "generative ai", "ia generativa",
+               "ai agent*", "agentes de ia", agentic]
+
+  - slug: politica
+    name: Política / regulación
+    keywords: [regulation*, regulacion*, regulator*, legislation, legislacion, "executive order",
+               "orden ejecutiva", gdpr, rgpd, nis2, "cyber resilience act", "ley marco",
+               "ley de ciberseguridad", "securities and exchange commission", congress, senate,
+               senado, congreso, sanction*, sancion*, fined, multa*, "binding operational directive",
+               directiva*, compliance, "cumplimiento normativo", "politica publica",
+               "public policy"]
+
+  - slug: cibercrimen
+    name: Arrestos / cibercrimen
+    keywords: [arrest*, arrestad*, detenid*, detencion, charged, indicted, acusad*, extradit*,
+               sentenced, condenad*, "law enforcement", europol, interpol, fbi, doj,
+               "department of justice", policia, police, takedown, desarticul*, seized,
+               incautad*, cybercrim*, cibercrimen, ciberdelincuen*, ciberdelito*, "dark web",
+               darknet, "underground forum*", "foro* clandestino*"]
+
+# Categoría por defecto cuando ninguna regla coincide.
+default_category:
+  slug: general
+  name: General
+
+criticality:
+  # critical: algún CVE en el KEV o alguno de estos términos.
+  critical_terms: ["zero-day*", "0-day*", "dia cero", "actively exploited", "exploited in the wild",
+                   "explotada* activamente", "explotado* activamente", "en explotacion activa",
+                   "under active exploitation", "bajo explotacion activa"]
+  # high: CVE fuera del KEV, alerta oficial, o alguno de estos términos.
+  high_terms: [critical, critica*, critico*, rce, "remote code execution", "ejecucion remota de codigo",
+               "emergency patch*", "parche* de emergencia", "out-of-band", "fuera de banda",
+               "cvss 9*", "cvss 10"]
+
+regions:
+  # Se evalúan en este orden; la primera que coincide gana. Si ninguna coincide se usa la
+  # región de la fuente.
+  chile: [chile, chileno*, chilena*, chilean*, santiago, "csirt nacional", "csirt de gobierno",
+          "csirt chile", anci, "agencia nacional de ciberseguridad", valparaiso, concepcion,
+          "banco estado", bancoestado, codelco]
+  latam: [latam, latinoamerica*, "america latina", "latin america*", argentina, argentin*,
+          mexico, mexican*, mexicano*, peru, peruan*, colombia, colombian*, brasil, brazil,
+          brazilian*, brasilen*, ecuador, uruguay, paraguay, bolivia, venezuela, "costa rica",
+          panama, guatemala, honduras, "el salvador", nicaragua, "republica dominicana",
+          "puerto rico", cuba]
+
+dedup:
+  window_hours: 72
+  title_similarity: 85      # rapidfuzz token_set_ratio sobre títulos normalizados
+  min_title_tokens: 4       # títulos más cortos solo se agrupan por CVE compartido
