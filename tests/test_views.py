@@ -269,3 +269,93 @@ def test_filters_roundtrip_query_string():
     again = ArticleFilters.from_params(QueryParams(f.query_string()), {"a", "b"}, set())
     assert f == again
     assert "page" not in f.query_string(page=1)
+
+
+# --- Lectura al abrir el link y fecha de lectura ------------------------------------------------
+def _open(client, article_id):
+    return client.post(
+        f"/articles/{article_id}/read",
+        headers={"X-CSRF-Token": csrf_for_session(client), "HX-Request": "true"},
+    )
+
+
+def test_title_link_marks_read_on_open(user_client, data):
+    html = user_client.get("/").text
+    assert f'data-mark-read="{data["ransomware"].id}"' in html
+
+
+def test_open_marks_read_with_date_and_is_idempotent(user_client, db, data):
+    rid = data["ransomware"].id
+    resp = _open(user_client, rid)
+    assert resp.status_code == 200 and "✓ Leída" in resp.text
+    db.expire_all()
+    state = db.query(UserArticleState).filter_by(article_id=rid).one()
+    assert state.is_read and state.read_at is not None
+    first = state.read_at
+    _open(user_client, rid)
+    db.expire_all()
+    assert db.query(UserArticleState).filter_by(article_id=rid).one().read_at == first
+    # Desmarcar a mano borra la fecha.
+    _toggle(user_client, rid, "read")
+    db.expire_all()
+    state = db.query(UserArticleState).filter_by(article_id=rid).one()
+    assert not state.is_read and state.read_at is None
+
+
+def test_open_unknown_article_404(user_client, data):
+    assert _open(user_client, 999999).status_code == 404
+
+
+def _set_read(db, article, days_ago, user_email="ana@example.com"):
+    from app.models import User
+
+    user = db.query(User).filter_by(email=user_email).one()
+    db.merge(
+        UserArticleState(
+            user_id=user.id,
+            article_id=article.id,
+            is_read=True,
+            is_favorite=False,
+            is_dismissed=False,
+            read_at=utcnow() - timedelta(days=days_ago),
+        )
+    )
+    db.commit()
+
+
+def test_filter_read_by_read_date(user_client, db, data):
+    _set_read(db, data["ransomware"], 0)
+    _set_read(db, data["chrome"], 10)
+    _set_read(db, data["old"], 40)
+    assert titles(user_client.get("/?state=read").text, data) == {"ransomware", "chrome", "old"}
+    assert titles(user_client.get("/?state=read&read_range=today").text, data) == {"ransomware"}
+    assert titles(user_client.get("/?state=read&read_range=30d").text, data) == {
+        "ransomware",
+        "chrome",
+    }
+    day = (utcnow() - timedelta(days=10)).date().isoformat()
+    html = user_client.get(f"/?state=read&read_from={day}&read_to={day}").text
+    assert titles(html, data) == {"chrome"}
+
+
+def test_read_date_filter_ignored_outside_read_tab(user_client, db, data):
+    _set_read(db, data["chrome"], 10)
+    html = user_client.get("/?state=unread&read_range=today").text
+    assert titles(html, data) == {"ransomware", "alerta", "old"}
+
+
+def test_sort_by_read_date(user_client, db, data):
+    _set_read(db, data["old"], 1)
+    _set_read(db, data["ransomware"], 5)
+    html = user_client.get("/?state=read&sort=read").text
+    assert html.index(data["old"].title) < html.index(data["ransomware"].title)
+
+
+def test_read_filters_roundtrip():
+    from starlette.datastructures import QueryParams
+
+    f = ArticleFilters.from_params(
+        QueryParams("state=read&read_range=7d&read_from=2026-09-01&sort=read"), set(), set()
+    )
+    assert f.read_range == "7d" and f.sort == "read" and f.active_count == 1
+    assert ArticleFilters.from_params(QueryParams(f.query_string()), set(), set()) == f

@@ -22,7 +22,7 @@ from app.search import text_condition
 from app.settings import get_settings
 
 STATES = ("unread", "favorites", "read", "dismissed", "all")
-SORTS = ("date", "criticality")
+SORTS = ("date", "criticality", "read")
 RANGES = ("today", "7d", "30d")
 LANGUAGES = ("en", "es")
 MAX_QUERY_LEN = 200
@@ -56,6 +56,10 @@ class ArticleFilters:
     range: str = ""
     date_from: date | None = None
     date_to: date | None = None
+    # Fecha de lectura: solo se aplica en la vista "Leídas".
+    read_range: str = ""
+    read_from: date | None = None
+    read_to: date | None = None
     q: str = ""
     kev: bool = False
     state: str = "unread"
@@ -69,6 +73,7 @@ class ArticleFilters:
         state = params.get("state", "unread")
         sort = params.get("sort", "date")
         rng = params.get("range", "")
+        read_rng = params.get("read_range", "")
         try:
             page = max(1, min(int(params.get("page", 1)), 1000))
         except ValueError:
@@ -83,6 +88,9 @@ class ArticleFilters:
             range=rng if rng in RANGES else "",
             date_from=_date(params.get("from")),
             date_to=_date(params.get("to")),
+            read_range=read_rng if read_rng in RANGES else "",
+            read_from=_date(params.get("read_from")),
+            read_to=_date(params.get("read_to")),
             q=(params.get("q") or "").strip()[:MAX_QUERY_LEN],
             kev=params.get("kev") in ("1", "true", "on"),
             state=state if state in STATES else "unread",
@@ -106,6 +114,12 @@ class ArticleFilters:
             params.append(("from", f.date_from.isoformat()))
         if f.date_to:
             params.append(("to", f.date_to.isoformat()))
+        if f.read_range:
+            params.append(("read_range", f.read_range))
+        if f.read_from:
+            params.append(("read_from", f.read_from.isoformat()))
+        if f.read_to:
+            params.append(("read_to", f.read_to.isoformat()))
         if f.q:
             params.append(("q", f.q))
         if f.kev:
@@ -132,26 +146,29 @@ class ArticleFilters:
                 bool(self.criticalities),
                 bool(self.regions),
                 bool(self.range or self.date_from or self.date_to),
+                self.state == "read" and bool(self.read_range or self.read_from or self.read_to),
                 bool(self.q),
                 self.kev,
             ]
         )
 
 
-def _date_bounds(f: ArticleFilters) -> tuple[datetime | None, datetime | None]:
+def _date_bounds(
+    rng: str, date_from: date | None, date_to: date | None
+) -> tuple[datetime | None, datetime | None]:
     tz = ZoneInfo(get_settings().display_timezone)
     now = datetime.now(tz)
     start = end = None
-    if f.range == "today":
+    if rng == "today":
         start = datetime.combine(now.date(), time.min, tz)
-    elif f.range == "7d":
+    elif rng == "7d":
         start = now - timedelta(days=7)
-    elif f.range == "30d":
+    elif rng == "30d":
         start = now - timedelta(days=30)
-    if f.date_from:
-        start = datetime.combine(f.date_from, time.min, tz)
-    if f.date_to:
-        end = datetime.combine(f.date_to + timedelta(days=1), time.min, tz)
+    if date_from:
+        start = datetime.combine(date_from, time.min, tz)
+    if date_to:
+        end = datetime.combine(date_to + timedelta(days=1), time.min, tz)
     return start, end
 
 
@@ -186,7 +203,7 @@ def build_query(db: Session, f: ArticleFilters, user_id: int) -> Select:
                 .where(Category.slug.in_(f.categories))
             )
         )
-    start, end = _date_bounds(f)
+    start, end = _date_bounds(f.range, f.date_from, f.date_to)
     if start:
         conds.append(Article.published_at >= start)
     if end:
@@ -205,13 +222,23 @@ def build_query(db: Session, f: ArticleFilters, user_id: int) -> Select:
         conds += [is_favorite.is_(True), is_dismissed.is_(False)]
     elif f.state == "read":
         conds += [is_read.is_(True), is_dismissed.is_(False)]
+        read_start, read_end = _date_bounds(f.read_range, f.read_from, f.read_to)
+        if read_start:
+            conds.append(state.read_at >= read_start)
+        if read_end:
+            conds.append(state.read_at < read_end)
     elif f.state == "dismissed":
         conds.append(is_dismissed.is_(True))
     else:  # all: todo menos las descartadas
         conds.append(is_dismissed.is_(False))
 
     stmt = stmt.where(*conds)
-    if f.sort == "criticality":
+    if f.sort == "read":
+        # Leídas más recientemente primero; las no leídas al final.
+        stmt = stmt.order_by(
+            state.read_at.is_(None), state.read_at.desc(), Article.published_at.desc()
+        )
+    elif f.sort == "criticality":
         stmt = stmt.order_by(
             Article.criticality_rank.desc(), Article.published_at.desc(), Article.id.desc()
         )

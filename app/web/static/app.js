@@ -27,5 +27,28 @@
     });
   }
 
+  // Al abrir el link original (clic, clic central o Enter) se registra la lectura en segundo
+  // plano; la navegación no se bloquea porque el link abre en otra pestaña.
+  function markRead(event) {
+    var link = event.target.closest && event.target.closest("a[data-mark-read]");
+    if (!link || (event.type === "auxclick" && event.button !== 1)) return;
+    var id = link.getAttribute("data-mark-read");
+    if (!/^\d+$/.test(id)) return;
+    var url = "/articles/" + id + "/read";
+    var card = document.getElementById("article-" + id);
+    if (window.htmx && card && link.getAttribute("data-mark-read-swap") !== "false") {
+      window.htmx.ajax("POST", url, { source: link, target: card, swap: "outerHTML" });
+    } else {
+      fetch(url, {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrfToken() },
+        credentials: "same-origin",
+        keepalive: true,
+      });
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", setupThemeToggle);
+  document.addEventListener("click", markRead);
+  document.addEventListener("auxclick", markRead);
 })();

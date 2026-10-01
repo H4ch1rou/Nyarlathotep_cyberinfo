@@ -3,7 +3,7 @@
     <span>{{ total }} resultado{{ '' if total == 1 else 's' }} · {{ LABELS.state[filters.state] | lower }}</span>
     {% if filters.active_count %}
     <span aria-hidden="true">·</span>
-    <a href="/?{{ filters.query_string(sources=[], languages=[], categories=[], types=[], criticalities=[], regions=[], range='', date_from=None, date_to=None, q='', kev=False, page=1) }}"
+    <a href="/?{{ filters.query_string(sources=[], languages=[], categories=[], types=[], criticalities=[], regions=[], range='', date_from=None, date_to=None, read_range='', read_from=None, read_to=None, q='', kev=False, page=1) }}"
        class="text-emerald-700 hover:underline dark:text-emerald-400">Limpiar {{ filters.active_count }} filtro{{ '' if filters.active_count == 1 else 's' }}</a>
     {% endif %}
     <span class="htmx-indicator ml-auto" id="results-indicator">Actualizando…</span>

@@ -33,6 +33,10 @@ class ArticleView:
         return bool(self.state and self.state.is_read)
 
     @property
+    def read_at(self):
+        return self.state.read_at if self.state and self.state.is_read else None
+
+    @property
     def is_dismissed(self) -> bool:
         return bool(self.state and self.state.is_dismissed)
 
@@ -117,21 +121,51 @@ def set_state(
     column = ACTIONS.get(action)
     if column is None:
         raise HTTPException(status_code=400, detail="Acción inválida")
+    article, state = _article_and_state(db, article_id, user.id)
+    value = not bool(getattr(state, column))
+    setattr(state, column, value)
+    if column == "is_read":
+        state.read_at = utcnow() if value else None
+    state.updated_at = utcnow()
+    db.commit()
+    view = _views(db, [article], user.id)[0]
+    return render(request, "partials/_item.html", {"item": view})
+
+
+@router.post("/articles/{article_id}/read")
+def mark_read(
+    request: Request,
+    article_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Se invoca al abrir el link original. Idempotente: marca como leída y guarda la fecha
+    de la primera lectura (abrirla de nuevo no la cambia)."""
+    article, state = _article_and_state(db, article_id, user.id)
+    if not state.is_read or state.read_at is None:
+        state.is_read = True
+        state.read_at = state.read_at or utcnow()
+        state.updated_at = utcnow()
+        db.commit()
+    view = _views(db, [article], user.id)[0]
+    return render(request, "partials/_item.html", {"item": view})
+
+
+def _article_and_state(
+    db: Session, article_id: int, user_id: int
+) -> tuple[Article, UserArticleState]:
+    """El user_id sale SIEMPRE de la sesión (sin IDOR)."""
     article = db.get(Article, article_id)
     if article is None:
         raise HTTPException(status_code=404, detail="Artículo no encontrado")
-    state = db.get(UserArticleState, (user.id, article_id))
+    state = db.get(UserArticleState, (user_id, article_id))
     if state is None:
         state = UserArticleState(
-            user_id=user.id,
+            user_id=user_id,
             article_id=article_id,
             is_favorite=False,
             is_read=False,
             is_dismissed=False,
         )
         db.add(state)
-    setattr(state, column, not bool(getattr(state, column)))
-    state.updated_at = utcnow()
-    db.commit()
-    view = _views(db, [article], user.id)[0]
-    return render(request, "partials/_item.html", {"item": view})
+    return article, state

@@ -26,10 +26,15 @@
         <span class="chip bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">{{ LABELS.region[a.region] }}</span>
         {% endif %}
         <span class="uppercase">{{ a.language }}</span>
+        {% if item.read_at %}
+        <span aria-hidden="true">·</span>
+        <span class="text-emerald-700 dark:text-emerald-400" title="Leída el {{ item.read_at | localdt }}">✓ Leída {{ item.read_at | reltime }}</span>
+        {% endif %}
       </div>
 
       <h2 class="mt-1.5 text-lg font-semibold leading-snug sm:text-xl">
         <a href="{{ a.url | safe_href }}" target="_blank" rel="noopener noreferrer"
+           data-mark-read="{{ a.id }}"
            class="hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">{{ a.title }}</a>
       </h2>
 
@@ -58,7 +63,8 @@
         <ul class="mt-1 space-y-1 border-l-2 border-slate-200 pl-3 dark:border-slate-700">
           {% for other in item.also_in %}
           <li>
-            <a href="{{ other.url | safe_href }}" target="_blank" rel="noopener noreferrer" class="hover:underline">{{ other.title }}</a>
+            <a href="{{ other.url | safe_href }}" target="_blank" rel="noopener noreferrer" class="hover:underline"
+               data-mark-read="{{ other.id }}" data-mark-read-swap="false">{{ other.title }}</a>
             <span class="text-xs text-slate-500">— {{ other.source.name }}, {{ other.published_at | reltime }}</span>
           </li>
           {% endfor %}
