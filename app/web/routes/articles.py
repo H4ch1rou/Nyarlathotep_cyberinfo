@@ -15,7 +15,9 @@ from app.web.templating import render
 
 router = APIRouter()
 
-ACTIONS = {"favorite": "is_favorite", "read": "is_read", "dismiss": "is_dismissed"}
+# La lectura se registra al abrir el link (POST /articles/{id}/read); la única acción manual
+# es favorita.
+ACTIONS = {"favorite": "is_favorite"}
 
 
 @dataclass
@@ -35,10 +37,6 @@ class ArticleView:
     @property
     def read_at(self):
         return self.state.read_at if self.state and self.state.is_read else None
-
-    @property
-    def is_dismissed(self) -> bool:
-        return bool(self.state and self.state.is_dismissed)
 
 
 def _lookups(db: Session) -> tuple[list[Source], list[Category]]:
@@ -116,7 +114,7 @@ def set_state(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    """Alterna favorita/leída/descartada. El usuario sale SIEMPRE de la sesión: no hay forma
+    """Alterna favorita. El usuario sale SIEMPRE de la sesión: no hay forma
     de indicar otro user_id (sin IDOR)."""
     column = ACTIONS.get(action)
     if column is None:
@@ -124,8 +122,6 @@ def set_state(
     article, state = _article_and_state(db, article_id, user.id)
     value = not bool(getattr(state, column))
     setattr(state, column, value)
-    if column == "is_read":
-        state.read_at = utcnow() if value else None
     state.updated_at = utcnow()
     db.commit()
     view = _views(db, [article], user.id)[0]

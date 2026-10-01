@@ -147,19 +147,52 @@ def _toggle(client, article_id, action):
 def test_state_toggles_and_filters(user_client, data, db):
     rid = data["ransomware"].id
     assert _toggle(user_client, rid, "favorite").status_code == 200
-    assert _toggle(user_client, data["chrome"].id, "read").status_code == 200
+    assert _open(user_client, data["chrome"].id).status_code == 200
     assert titles(user_client.get("/?state=favorites").text, data) == {"ransomware"}
     assert titles(user_client.get("/?state=read").text, data) == {"chrome"}
     # Por defecto: no leídas.
     assert "chrome" not in titles(user_client.get("/").text, data)
-    # Descartar la oculta salvo filtro explícito.
-    resp = _toggle(user_client, rid, "dismiss")
-    assert "Deshacer" in resp.text
-    assert "ransomware" not in titles(user_client.get("/?state=all").text, data)
-    assert titles(user_client.get("/?state=dismissed").text, data) == {"ransomware"}
-    # Toggle de nuevo restaura.
-    _toggle(user_client, rid, "dismiss")
-    assert "ransomware" in titles(user_client.get("/").text, data)
+    assert titles(user_client.get("/?state=all").text, data) == {
+        "ransomware",
+        "chrome",
+        "alerta",
+        "old",
+    }
+    # Favorita es un toggle.
+    _toggle(user_client, rid, "favorite")
+    assert titles(user_client.get("/?state=favorites").text, data) == set()
+
+
+def test_only_favorite_button_and_no_read_styling(user_client, data):
+    html = _open(user_client, data["chrome"].id).text
+    assert "✓ Leída" in html
+    assert "opacity-60" not in html
+    assert '"action": "read"' not in html and '"action": "dismiss"' not in html
+    assert '"action": "favorite"' in html
+
+
+@pytest.mark.parametrize("action", ["read", "dismiss"])
+def test_removed_actions_rejected(user_client, data, action):
+    assert _toggle(user_client, data["chrome"].id, action).status_code == 400
+
+
+def test_dismissed_tab_removed_and_legacy_dismissed_visible(user_client, db, data):
+    from app.models import User
+
+    user = db.query(User).filter_by(email="ana@example.com").one()
+    db.add(
+        UserArticleState(
+            user_id=user.id,
+            article_id=data["old"].id,
+            is_dismissed=True,
+            is_read=False,
+            is_favorite=False,
+        )
+    )
+    db.commit()
+    html = user_client.get("/").text
+    assert "Descartadas" not in html
+    assert "old" in titles(html, data)
 
 
 def test_state_is_per_user(client, db, data):
@@ -295,11 +328,6 @@ def test_open_marks_read_with_date_and_is_idempotent(user_client, db, data):
     _open(user_client, rid)
     db.expire_all()
     assert db.query(UserArticleState).filter_by(article_id=rid).one().read_at == first
-    # Desmarcar a mano borra la fecha.
-    _toggle(user_client, rid, "read")
-    db.expire_all()
-    state = db.query(UserArticleState).filter_by(article_id=rid).one()
-    assert not state.is_read and state.read_at is None
 
 
 def test_open_unknown_article_404(user_client, data):

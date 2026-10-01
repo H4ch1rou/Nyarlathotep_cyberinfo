@@ -1,17 +1,8 @@
 {% from "partials/_macros.html" import crit_badge, kev_badge, action_button %}
 {% set a = item.article %}
-{% if item.is_dismissed %}
-<article id="article-{{ a.id }}" class="flex items-center gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-2 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-  <span class="truncate">Descartada: {{ a.title }}</span>
-  <button type="button" class="ml-auto shrink-0 text-emerald-700 hover:underline dark:text-emerald-400"
-          hx-post="/articles/{{ a.id }}/state" hx-vals='{{ {"action": "dismiss"} | tojson }}'
-          hx-target="#article-{{ a.id }}" hx-swap="outerHTML">Deshacer</button>
-</article>
-{% else %}
 <article id="article-{{ a.id }}"
          class="rounded-lg border bg-white p-5 shadow-sm dark:bg-slate-900
-                {{ 'border-red-300 dark:border-red-900' if a.criticality == 'critical' else 'border-slate-200 dark:border-slate-800' }}
-                {{ 'opacity-60' if item.is_read else '' }}">
+                {{ 'border-red-300 dark:border-red-900' if a.criticality == 'critical' else 'border-slate-200 dark:border-slate-800' }}">
   <div class="flex gap-3">
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
@@ -28,7 +19,8 @@
         <span class="uppercase">{{ a.language }}</span>
         {% if item.read_at %}
         <span aria-hidden="true">·</span>
-        <span class="text-emerald-700 dark:text-emerald-400" title="Leída el {{ item.read_at | localdt }}">✓ Leída {{ item.read_at | reltime }}</span>
+        {# Solo una marca: la tarjeta leída se ve igual que el resto (sin transparencia ni color). #}
+        <span class="chip bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700" title="Leída el {{ item.read_at | localdt }}">✓ Leída {{ item.read_at | reltime }}</span>
         {% endif %}
       </div>
 
@@ -75,9 +67,6 @@
 
     <div class="flex shrink-0 flex-col items-center gap-1">
       {{ action_button(a.id, 'favorite', item.is_favorite, 'Quitar de favoritas', 'Marcar como favorita', '★') }}
-      {{ action_button(a.id, 'read', item.is_read, 'Marcar como no leída', 'Marcar como leída', '✓') }}
-      {{ action_button(a.id, 'dismiss', false, 'Restaurar', 'Descartar', '✕') }}
     </div>
   </div>
 </article>
-{% endif %}

@@ -108,6 +108,7 @@ class UserArticleState(Base):
     )
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Sin uso en la UI desde que se quitó "Descartar"; se conserva para no migrar datos.
     is_dismissed: Mapped[bool] = mapped_column(Boolean, default=False)
     # Primera vez que el usuario la leyó (al abrir el link o marcarla); None si no leída.
     read_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)

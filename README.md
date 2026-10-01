@@ -4,7 +4,8 @@ Agregador multiusuario de noticias de ciberseguridad. Reúne 25 fuentes (medios,
 alertas oficiales, fuentes en español y comunidad), las clasifica por reglas (categoría,
 CVEs, criticidad con el catálogo KEV de CISA, región Chile/LATAM), agrupa las historias
 repetidas entre fuentes y las presenta en una vista con filtros, en la que cada usuario puede
-marcar noticias como favoritas, leídas o descartadas.
+marcar noticias como favoritas; la lectura se registra sola al abrir el link original, con su
+fecha, para filtrar después por lo leído.
 
 **Stack:** Python 3.12 · FastAPI · SQLAlchemy 2 + Alembic · SQLite (WAL) · Jinja2 + HTMX +
 Tailwind · feedparser / httpx / selectolax · APScheduler · Docker Compose.

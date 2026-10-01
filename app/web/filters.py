@@ -21,7 +21,7 @@ from app.models import (
 from app.search import text_condition
 from app.settings import get_settings
 
-STATES = ("unread", "favorites", "read", "dismissed", "all")
+STATES = ("unread", "favorites", "read", "all")
 SORTS = ("date", "criticality", "read")
 RANGES = ("today", "7d", "30d")
 LANGUAGES = ("en", "es")
@@ -214,23 +214,18 @@ def build_query(db: Session, f: ArticleFilters, user_id: int) -> Select:
             conds.append(cond)
 
     is_read = func.coalesce(state.is_read, False)
-    is_dismissed = func.coalesce(state.is_dismissed, False)
     is_favorite = func.coalesce(state.is_favorite, False)
     if f.state == "unread":
-        conds += [is_read.is_(False), is_dismissed.is_(False)]
+        conds.append(is_read.is_(False))
     elif f.state == "favorites":
-        conds += [is_favorite.is_(True), is_dismissed.is_(False)]
+        conds.append(is_favorite.is_(True))
     elif f.state == "read":
-        conds += [is_read.is_(True), is_dismissed.is_(False)]
+        conds.append(is_read.is_(True))
         read_start, read_end = _date_bounds(f.read_range, f.read_from, f.read_to)
         if read_start:
             conds.append(state.read_at >= read_start)
         if read_end:
             conds.append(state.read_at < read_end)
-    elif f.state == "dismissed":
-        conds.append(is_dismissed.is_(True))
-    else:  # all: todo menos las descartadas
-        conds.append(is_dismissed.is_(False))
 
     stmt = stmt.where(*conds)
     if f.sort == "read":

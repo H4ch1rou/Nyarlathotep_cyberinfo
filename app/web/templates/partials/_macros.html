@@ -24,6 +24,5 @@
           aria-label="{{ label_on if active else label_off }}"
           class="rounded px-2 py-1.5 text-lg leading-none transition hover:bg-slate-200 dark:hover:bg-slate-800
                  {{ 'text-amber-500' if active and action == 'favorite' else '' }}
-                 {{ 'text-emerald-600 dark:text-emerald-400' if active and action == 'read' else '' }}
                  {{ 'text-slate-400' if not active else '' }}">{{ icon }}</button>
 {%- endmacro %}

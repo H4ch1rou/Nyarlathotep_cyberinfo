@@ -95,7 +95,6 @@ LABELS = {
         "unread": "No leídas",
         "favorites": "Favoritas",
         "read": "Leídas",
-        "dismissed": "Descartadas",
         "all": "Todas",
     },
 }
