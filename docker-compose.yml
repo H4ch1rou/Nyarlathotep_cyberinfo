@@ -38,6 +38,10 @@ services:
       # Confía en X-Forwarded-For solo desde las IPs de FORWARDED_ALLOW_IPS (tu reverse proxy);
       # así el rate limit del login ve la IP real del cliente.
       - --proxy-headers
+      # Las conexiones SSE (/stream/noticias) no terminan solas: sin esto uvicorn esperaría
+      # indefinidamente al apagarse. El navegador reconecta solo.
+      - --timeout-graceful-shutdown
+      - "5"
     ports:
       # Puerto del host configurable (por defecto 9080) para no chocar con otros contenedores.
       - "${WEB_PORT:-9080}:9080"

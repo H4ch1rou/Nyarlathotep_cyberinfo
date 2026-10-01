@@ -1,3 +1,6 @@
+{# Tiempo real solo donde una noticia nueva puede aparecer arriba: orden por fecha y pestañas
+   "No leídas" o "Todas" (una noticia recién llegada no es favorita ni está leída). #}
+{% set live = filters.sort == 'date' and filters.state in ('unread', 'all') %}
 <section id="results" class="min-w-0">
   <div class="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
     <span>{{ total }} resultado{{ '' if total == 1 else 's' }} · {{ LABELS.state[filters.state] | lower }}</span>
@@ -6,16 +9,35 @@
     <a href="/?{{ filters.query_string(sources=[], languages=[], categories=[], types=[], criticalities=[], regions=[], range='', date_from=None, date_to=None, read_range='', read_from=None, read_to=None, q='', kev=False, page=1) }}"
        class="text-emerald-700 hover:underline dark:text-emerald-400">Limpiar {{ filters.active_count }} filtro{{ '' if filters.active_count == 1 else 's' }}</a>
     {% endif %}
+    {% if live %}
+    <span id="live-status" class="inline-flex items-center gap-1.5" title="Las noticias nuevas aparecen sin recargar">
+      <span class="live-dot inline-block h-2 w-2 rounded-full bg-slate-400"></span>
+      <span class="live-label">En vivo</span>
+    </span>
+    {% endif %}
     <span class="htmx-indicator ml-auto" id="results-indicator">Actualizando…</span>
   </div>
 
-  <div id="article-list" class="space-y-4">
-    {% include "partials/_items.html" %}
+  <div id="live-feed"
+       {% if live %}hx-ext="sse" sse-connect="/stream/noticias?{{ filters.query_string(page=1) }}"{% endif %}>
+    <div id="article-list" class="space-y-4">
+      {% include "partials/_items.html" %}
+    </div>
+    {# Las tarjetas que llegan por SSE entran aquí (afterbegin) y app.js las mueve al inicio
+       de la lista: de inmediato si el usuario está arriba, o al pulsar el aviso si no, para no
+       mover el contenido bajo su cursor. Va después de la lista para que los ids duplicados
+       mientras esperan no capturen los clics de las tarjetas visibles. #}
+    {% if live %}<div id="live-buffer" hidden sse-swap="noticia" hx-swap="afterbegin"></div>{% endif %}
   </div>
 
   {% if not items %}
-  <div class="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400">
+  <div id="empty-state" class="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400">
     No hay noticias que coincidan con estos filtros.
   </div>
   {% endif %}
+
+  <button type="button" id="new-articles-pill" hidden
+          class="fixed left-1/2 top-20 z-30 -translate-x-1/2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-lg hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+    ↑ <span class="pill-count">0</span> <span class="pill-label">noticias nuevas</span>
+  </button>
 </section>

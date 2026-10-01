@@ -19,12 +19,13 @@ Tailwind · feedparser / httpx / selectolax · APScheduler · Docker Compose.
 3. [Desarrollo local](#desarrollo-local)
 4. [Configuración](#configuración)
 5. [Frecuencia de actualización](#frecuencia-de-actualización)
-6. [Cómo agregar una fuente](#cómo-agregar-una-fuente)
-7. [Cómo agregar o ajustar reglas](#cómo-agregar-o-ajustar-reglas)
-8. [Escalar a PostgreSQL](#escalar-a-postgresql)
-9. [Seguridad](#seguridad)
-10. [Operación](#operación)
-11. [Preparado para la fase 2](#preparado-para-la-fase-2)
+6. [Tiempo real](#tiempo-real)
+7. [Cómo agregar una fuente](#cómo-agregar-una-fuente)
+8. [Cómo agregar o ajustar reglas](#cómo-agregar-o-ajustar-reglas)
+9. [Escalar a PostgreSQL](#escalar-a-postgresql)
+10. [Seguridad](#seguridad)
+11. [Operación](#operación)
+12. [Preparado para la fase 2](#preparado-para-la-fase-2)
 
 ---
 
@@ -188,6 +189,78 @@ Cómo ajustarla:
 - El botón **Actualizar ahora** y `python -m app.cli ingest-now` consultan todas las fuentes
   sin esperar su turno.
 - El panel de fuentes muestra la frecuencia de cada una y cuándo será su próxima consulta.
+
+## Tiempo real
+
+Las noticias nuevas aparecen en el feed sin recargar la página, vía Server-Sent Events.
+
+```
+worker ──INSERT──▶ SQLite ◀──max(id) cada 2 s── ArticleChangeFeed (1 por proceso web)
+                                                    │ publish(NewArticles)
+                                                    ▼
+                                        InMemoryBroker ──asyncio.Queue──▶ conexión SSE 1..N
+                                                                               │ filtros del usuario
+                                                                               ▼
+                                     GET /stream/noticias ── event: noticia + HTML de la tarjeta
+```
+
+- **Endpoint:** `GET /stream/noticias?<mismos filtros que el feed>` (requiere sesión). Emite:
+  - `retry: 5000`;
+  - un evento `sync` con el id base;
+  - un evento `noticia` por cada artículo nuevo que cumple los filtros, con `id: <id del
+    artículo>` y como datos el HTML de `partials/_item.html` (autoescape de Jinja2 incluido);
+  - `: ping` cada `SSE_HEARTBEAT_SECONDS` (15 s).
+- **Desacople:** la ingesta corre en otro contenedor, así que la BD hace de registro de
+  eventos. Un único publisher por proceso web consulta `max(articles.id)` y publica en el
+  broker. Cada conexión tiene su `asyncio.Queue` acotada; si un cliente se atrasa, se
+  resincroniza desde la BD en lugar de bloquear a los demás.
+- **Pasar a Redis:** implementa `Broker` (`app/realtime/broker.py`) con PUBLISH/SUBSCRIBE, haz
+  que el worker publique `NewArticles(max_id)` tras cada commit y reemplaza
+  `ArticleChangeFeed`. El endpoint y el frontend no cambian.
+- **Reconexión:** el navegador reenvía `Last-Event-ID`. Cuando htmx recrea el `EventSource`,
+  el frontend envía `last_event_id` en la URL. El servidor reenvía lo perdido (máximo
+  `SSE_REPLAY_LIMIT` = 50).
+- **Filtros:** el stream aplica exactamente la misma consulta que el feed (fuente, categoría,
+  criticidad, tipo, región, idioma, KEV, búsqueda). Solo se activa con orden por fecha en
+  "No leídas" o "Todas", que es donde una noticia nueva puede aparecer arriba.
+- **Sin mover el contenido:** si el usuario no está arriba de la página, aparece el aviso
+  "↑ N noticias nuevas"; las tarjetas se insertan al pulsarlo o al volver arriba.
+- **Límites:** `SSE_MAX_CONNECTIONS_PER_USER` (3) conexiones por usuario y **por proceso web**
+  (con `--workers 2` el máximo efectivo es 6); al superarlo responde 429. Las suscripciones
+  y los cupos se liberan al desconectarse.
+- **Proxy:** se envía `X-Accel-Buffering: no` y `Cache-Control: no-cache`. En nginx usa además
+  `proxy_buffering off;` y `proxy_read_timeout` mayor que 15 s.
+
+### Prueba manual
+
+1. Levanta todo: `docker compose up -d --build`, ingresa y quédate en **No leídas**, ordenado
+   por **Más recientes**. Junto al contador debe verse el punto **"En vivo"** en verde.
+2. Abre las herramientas de desarrollo del navegador, pestaña **Red**, y filtra por `stream`.
+   Debe aparecer `/stream/noticias` con tipo `eventsource`. En su pestaña **EventStream** se ven
+   el evento `sync` y luego un `ping` cada 15 s (los comentarios no se listan en todos los
+   navegadores).
+3. Fuerza noticias nuevas: en otra pestaña, **Fuentes → Actualizar ahora** (o
+   `docker compose exec worker python -m app.cli ingest-now`). Si no hay novedades reales,
+   inserta una de prueba:
+   ```bash
+   docker compose exec web python -c "from app.db import SessionLocal; from app.models import Article, utcnow; db=SessionLocal(); a=Article(source_id='bleepingcomputer', title='Prueba SSE ransomware', url='https://www.bleepingcomputer.com/prueba-sse', url_normalized='https://www.bleepingcomputer.com/prueba-sse', summary='Noticia de prueba', published_at=utcnow(), language='en', type='news'); db.add(a); db.commit(); print(a.id)"
+   ```
+4. **Estando arriba de la página:** la tarjeta aparece al inicio de la lista en unos 2 s, sin
+   recargar.
+5. **Estando a mitad de la lista:** repite el paso 3. El contenido no se mueve y aparece
+   arriba el aviso **"↑ 1 noticia nueva"**. Al pulsarlo (o al volver arriba), la tarjeta se
+   inserta y la página sube.
+6. **Filtros:** marca la fuente "CSIRT Gobierno de Chile" e inserta una noticia de prueba de
+   BleepingComputer: no debe llegar. Inserta otra con `source_id='csirt-cl'`: debe llegar.
+7. **Reconexión:** con la pestaña abierta, ejecuta `docker compose restart web` e inserta una
+   noticia mientras el servicio está caído. El indicador pasa a **"Reconectando…"**; al
+   volver, se reconecta solo y la noticia perdida llega gracias a `Last-Event-ID`.
+8. **Límite:** abre el feed en cuatro pestañas con el mismo usuario. Con `--workers 2`
+   pueden abrirse hasta 6, así que para verlo arranca con un solo worker o baja
+   `SSE_MAX_CONNECTIONS_PER_USER=1`. La pestaña que excede recibe 429 y queda
+   reintentando; al cerrar otra, conecta.
+9. **Limpieza:** cierra la pestaña; en `docker compose logs web` aparece `sse_close` para ese
+   usuario.
 
 ## Cómo agregar una fuente
 

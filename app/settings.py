@@ -65,6 +65,13 @@ class Settings(BaseSettings):
     dev_tailwind_cdn: bool = False
 
     page_size: int = 30
+
+    # Tiempo real (SSE)
+    sse_heartbeat_seconds: float = 15.0
+    sse_poll_seconds: float = 2.0  # cada cuánto el publisher revisa si hay artículos nuevos
+    sse_max_connections_per_user: int = 3  # por proceso web
+    sse_replay_limit: int = 50  # máximo de noticias reenviadas tras una reconexión
+    sse_queue_size: int = 100
     # Zona horaria para mostrar fechas y para el filtro "hoy".
     display_timezone: str = "America/Santiago"
 

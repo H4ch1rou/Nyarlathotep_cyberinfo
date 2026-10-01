@@ -42,4 +42,4 @@ RUN mkdir -p /srv/data && chown -R app:app /srv/data
 USER app
 
 EXPOSE 9080
-CMD ["uvicorn", "app.web.main:app", "--host", "0.0.0.0", "--port", "9080", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]
+CMD ["uvicorn", "app.web.main:app", "--host", "0.0.0.0", "--port", "9080", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1", "--timeout-graceful-shutdown", "5"]

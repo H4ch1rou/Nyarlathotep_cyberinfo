@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -5,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.log import get_logger, setup_logging
+from app.realtime.hub import get_hub
 from app.security.auth import AuthMiddleware
 from app.security.csrf import csrf_protect
 from app.security.deps import LoginRequired
@@ -31,7 +34,13 @@ def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging(settings.log_level)
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        await get_hub().shutdown()
+
     app = FastAPI(
+        lifespan=lifespan,
         title=settings.app_name,
         docs_url=None,
         redoc_url=None,
@@ -82,12 +91,13 @@ def create_app() -> FastAPI:
 
 def _register_feature_routers(app: FastAPI) -> None:
     """Routers de funcionalidades; se importan aquí para mantener create_app legible."""
-    from app.web.routes import account, admin, articles, prefs
+    from app.web.routes import account, admin, articles, prefs, stream
 
     app.include_router(articles.router)
     app.include_router(prefs.router)
     app.include_router(account.router)
     app.include_router(admin.router)
+    app.include_router(stream.router)
 
 
 app = create_app()
