@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Feed de prueba</title>
+    <link>https://news.example.com/</link>
+    <item>
+      <title>Critical RCE in ExampleVPN exploited (CVE-2026-1234)</title>
+      <link>https://news.example.com/2026/rce-examplevpn/?utm_source=rss&amp;utm_medium=feed</link>
+      <pubDate>Wed, 30 Sep 2026 14:00:00 +0000</pubDate>
+      <description><![CDATA[<p>Attackers are <b>actively exploiting</b> a flaw.</p><script>alert('xss')</script><img src=x onerror=alert(1)>]]></description>
+    </item>
+    <item>
+      <title><![CDATA[<img src=x onerror=alert(1)>Title with &lt;b&gt;markup&lt;/b&gt;]]></title>
+      <link>https://news.example.com/2026/second</link>
+      <pubDate>Tue, 29 Sep 2026 09:30:00 GMT</pubDate>
+      <content:encoded><![CDATA[<div>Only content:encoded here, no description.</div>]]></content:encoded>
+    </item>
+    <item>
+      <title>Malicious link scheme</title>
+      <link>javascript:alert(document.cookie)</link>
+      <description>Should be dropped</description>
+    </item>
+  </channel>
+</rss>

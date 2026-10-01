@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom de prueba</title>
+  <link href="https://research.example.org/"/>
+  <updated>2026-09-28T10:00:00Z</updated>
+  <entry>
+    <title>Deep dive into a new APT loader</title>
+    <link rel="alternate" href="/posts/apt-loader/"/>
+    <id>tag:research.example.org,2026:1</id>
+    <updated>2026-09-28T10:00:00Z</updated>
+    <summary type="html">&lt;p&gt;An &lt;em&gt;analysis&lt;/em&gt; of a state-sponsored loader.&lt;/p&gt;</summary>
+  </entry>
+</feed>

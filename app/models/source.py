@@ -22,6 +22,8 @@ class Source(Base):
     region: Mapped[str] = mapped_column(String(10))  # global | chile | latam | es
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     scrape_config: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Tope de tamaño propio (bytes) para feeds grandes; None = HTTP_MAX_BYTES global.
+    max_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Caché HTTP condicional
     etag: Mapped[str | None] = mapped_column(String(255), nullable=True)

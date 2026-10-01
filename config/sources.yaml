@@ -1,0 +1,287 @@
+# Fuentes de noticias. Este archivo es la fuente de verdad: se sincroniza con la BD en cada
+# ingesta (python -m app.cli sync-sources para hacerlo a mano).
+#
+# Campos: id, name, site_url, feed_url, method (rss|scrape), language (en|es),
+#         type (news|research|official_alert|community), region (global|chile|latam|es),
+#         enabled, allowed_hosts (opcional: hosts extra a los que el feed puede redirigir),
+#         scrape (solo method: scrape).
+#
+# El fetcher solo accede a los dominios declarados aquí (site_url/feed_url, sus subdominios
+# y allowed_hosts). Verificación en vivo: python -m app.cli check-feeds
+# Última verificación manual: 2026-10-01.
+
+# --- Noticias (en) ---------------------------------------------------------------------------
+- id: bleepingcomputer
+  name: BleepingComputer
+  site_url: https://www.bleepingcomputer.com
+  feed_url: https://www.bleepingcomputer.com/feed/
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+- id: thehackernews
+  name: The Hacker News
+  site_url: https://thehackernews.com
+  # Feed oficial publicado vía FeedBurner (enlazado desde el sitio).
+  feed_url: https://feeds.feedburner.com/TheHackersNews
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+- id: securityweek
+  name: SecurityWeek
+  site_url: https://www.securityweek.com
+  feed_url: https://www.securityweek.com/feed/
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+- id: darkreading
+  name: Dark Reading
+  site_url: https://www.darkreading.com
+  feed_url: https://www.darkreading.com/rss.xml
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+- id: therecord
+  name: The Record
+  site_url: https://therecord.media
+  feed_url: https://therecord.media/feed
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+- id: krebsonsecurity
+  name: Krebs on Security
+  site_url: https://krebsonsecurity.com
+  feed_url: https://krebsonsecurity.com/feed/
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+- id: theregister-security
+  name: The Register (Security)
+  site_url: https://www.theregister.com/security/
+  # Redirige a api.theregister.com (subdominio permitido automáticamente).
+  # REVISAR: el sitio a veces responde con un desafío anti-bot ("Are we human?") en vez del
+  # feed. No se intenta evadirlo; si persiste, la fuente aparecerá en rojo en el panel.
+  feed_url: https://www.theregister.com/security/headlines.atom
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+- id: cyberscoop
+  name: CyberScoop
+  site_url: https://cyberscoop.com
+  feed_url: https://cyberscoop.com/feed/
+  method: rss
+  language: en
+  type: news
+  region: global
+  enabled: true
+
+# --- Research (en) ---------------------------------------------------------------------------
+- id: google-threat-intel
+  name: Google Threat Intelligence (Mandiant)
+  site_url: https://cloud.google.com/blog/topics/threat-intelligence
+  # https://cloud.google.com/blog/topics/threat-intelligence/rss/ devuelve HTML, no un feed.
+  # El propio blog enlaza este feed de FeedBurner (heredado de Mandiant).
+  feed_url: https://feeds.feedburner.com/threatintelligence/pvexyqv7v0v
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: microsoft-security
+  name: Microsoft Security Blog
+  site_url: https://www.microsoft.com/en-us/security/blog/
+  feed_url: https://www.microsoft.com/en-us/security/blog/feed/
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: cisco-talos
+  name: Cisco Talos
+  site_url: https://blog.talosintelligence.com
+  feed_url: https://blog.talosintelligence.com/rss/
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: unit42
+  name: Unit 42 (Palo Alto Networks)
+  site_url: https://unit42.paloaltonetworks.com
+  feed_url: https://unit42.paloaltonetworks.com/feed/
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: securelist
+  name: Securelist (Kaspersky)
+  site_url: https://securelist.com
+  feed_url: https://securelist.com/feed/
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: eset-welivesecurity
+  name: ESET WeLiveSecurity
+  site_url: https://www.welivesecurity.com/en/
+  feed_url: https://www.welivesecurity.com/en/rss/feed/
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: checkpoint-research
+  name: Check Point Research
+  site_url: https://research.checkpoint.com
+  feed_url: https://research.checkpoint.com/feed/
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: sentinellabs
+  name: SentinelLabs
+  site_url: https://www.sentinelone.com/labs/
+  feed_url: https://www.sentinelone.com/labs/feed/
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: portswigger-research
+  name: PortSwigger Research
+  site_url: https://portswigger.net/research
+  feed_url: https://portswigger.net/research/rss
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+- id: project-zero
+  name: Google Project Zero
+  site_url: https://projectzero.google
+  # El blog migró desde googleprojectzero.blogspot.com (que ahora redirige aquí).
+  feed_url: https://projectzero.google/feed.xml
+  # El feed incluye los artículos completos (~12 MB): se amplía el tope para esta fuente.
+  max_bytes: 20971520
+  method: rss
+  language: en
+  type: research
+  region: global
+  enabled: true
+
+# --- Alertas oficiales -----------------------------------------------------------------------
+- id: cisa-advisories
+  name: CISA Advisories
+  site_url: https://www.cisa.gov/news-events/cybersecurity-advisories
+  # Nota: CISA (Akamai) responde 403 si la petición no trae cabecera Accept explícita;
+  # el fetcher la envía siempre.
+  feed_url: https://www.cisa.gov/cybersecurity-advisories/all.xml
+  method: rss
+  language: en
+  type: official_alert
+  region: global
+  enabled: true
+
+- id: csirt-cl
+  name: CSIRT Gobierno de Chile
+  site_url: https://csirt.gob.cl
+  # Sin RSS/Atom: /rss y /feed/ devuelven 404 y la portada no declara <link rel="alternate">.
+  # Se hace scraping del listado de alertas (robots.txt: 404 → sin restricciones).
+  feed_url: https://csirt.gob.cl/alertas/
+  method: scrape
+  language: es
+  type: official_alert
+  region: chile
+  enabled: true
+  scrape:
+    list_selector: "div.rounded-lg.shadow-md"
+    title_selector: "h2"
+    link_selector: "a.mb-1"
+    summary_selector: ""
+    date_selector: "time"
+    timezone: America/Santiago
+    fetch_article_summary: true
+
+- id: incibe-cert
+  name: INCIBE-CERT (avisos)
+  site_url: https://www.incibe.es/incibe-cert
+  feed_url: https://www.incibe.es/incibe-cert/alerta-temprana/avisos/feed
+  method: rss
+  language: es
+  type: official_alert
+  region: es
+  enabled: true
+
+# --- En español ------------------------------------------------------------------------------
+- id: unaaldia
+  name: Una al Día (Hispasec)
+  site_url: https://unaaldia.hispasec.com
+  feed_url: https://unaaldia.hispasec.com/feed
+  method: rss
+  language: es
+  type: news
+  region: es
+  enabled: true
+
+- id: segu-info
+  name: Segu-Info
+  site_url: https://blog.segu-info.com.ar
+  feed_url: https://blog.segu-info.com.ar/feeds/posts/default
+  method: rss
+  language: es
+  type: news
+  region: latam
+  enabled: true
+
+- id: welivesecurity-es
+  name: WeLiveSecurity en español
+  site_url: https://www.welivesecurity.com/es/
+  feed_url: https://www.welivesecurity.com/es/rss/feed/
+  method: rss
+  language: es
+  type: news
+  region: latam
+  enabled: true
+
+# --- Comunidad -------------------------------------------------------------------------------
+- id: sans-isc
+  name: SANS Internet Storm Center
+  site_url: https://isc.sans.edu
+  feed_url: https://isc.sans.edu/rssfeed_full.xml
+  method: rss
+  language: en
+  type: community
+  region: global
+  enabled: true

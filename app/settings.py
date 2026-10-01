@@ -38,9 +38,10 @@ class Settings(BaseSettings):
     http_max_bytes: int = 5 * 1024 * 1024
     http_max_redirects: int = 5
     http_min_domain_interval: float = 2.0
-    http_user_agent: str = (
-        "Nyarlathotep_cyberinfo/0.1 (+https://github.com/; agregador de noticias de seguridad)"
-    )
+    # Usar el almacén de certificados del SO (truststore). Útil con proxies/antivirus que
+    # inspeccionan TLS y cuya CA raíz no está en certifi. En Docker suele bastar con certifi.
+    http_use_system_trust: bool = False
+    http_user_agent: str = "Nyarlathotep_cyberinfo/0.1 (agregador de noticias de ciberseguridad)"
     kev_url: str = (
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
     )
