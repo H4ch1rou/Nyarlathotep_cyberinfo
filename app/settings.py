@@ -66,6 +66,20 @@ class Settings(BaseSettings):
 
     page_size: int = 30
 
+    # ransomware.live (sección "Empresas vulneradas")
+    ransomware_live_enabled: bool = True
+    # API v2 pública (sin key, 1 req/min por endpoint, uso personal según sus términos).
+    ransomware_live_base_url: str = "https://api.ransomware.live/v2"
+    # API PRO (key gratuita, uso corporativo). Si hay key, se usa esta base.
+    ransomware_live_pro_base_url: str = "https://api-pro.ransomware.live"
+    ransomware_live_api_key: str = ""
+    ransomware_live_refresh_minutes: int = 30
+    # Separación mínima entre llamadas al mismo endpoint (la v2 permite 1/min).
+    ransomware_live_min_interval_seconds: int = 65
+    # Backoff exponencial tras 429/5xx: base y tope.
+    ransomware_live_backoff_base_minutes: int = 5
+    ransomware_live_backoff_max_minutes: int = 360
+
     # Tiempo real (SSE)
     sse_heartbeat_seconds: float = 15.0
     sse_poll_seconds: float = 2.0  # cada cuánto el publisher revisa si hay artículos nuevos

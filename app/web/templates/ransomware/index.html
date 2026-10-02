@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Empresas vulneradas · Nyarlathotep_cyberinfo{% endblock %}
+
+{% macro checkbox(name, value, label, checked, count=None) -%}
+<label class="flex cursor-pointer items-center gap-2 py-0.5">
+  <input type="checkbox" name="{{ name }}" value="{{ value }}" {{ 'checked' if checked }}
+         class="h-4 w-4 rounded border-slate-300 accent-emerald-600 dark:border-slate-600">
+  <span class="min-w-0 flex-1 truncate">{{ label }}</span>
+  {% if count is not none %}<span class="text-xs text-slate-400">{{ count }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro group(title, open=false) -%}
+<details class="border-b border-slate-200 py-2 dark:border-slate-800" {{ 'open' if open }}>
+  <summary class="cursor-pointer select-none py-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ title }}</summary>
+  <div class="mt-1 text-sm">{{ caller() }}</div>
+</details>
+{%- endmacro %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="text-xl font-semibold">Empresas vulneradas</h1>
+  <p class="text-sm text-slate-500 dark:text-slate-400">Organizaciones publicadas por grupos de ransomware en sus sitios de filtración, según ransomware.live.</p>
+</div>
+
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8">
+  <form id="victim-filters" method="get" action="/empresas-vulneradas" class="contents"
+        hx-get="/empresas-vulneradas" hx-target="#victim-results" hx-swap="outerHTML" hx-push-url="true"
+        hx-indicator="#victims-indicator"
+        hx-trigger="change, submit, input changed delay:450ms from:#victim-q">
+
+    <div class="flex flex-col gap-3 lg:col-span-2 sm:flex-row sm:items-center">
+      <label class="relative flex-1">
+        <span class="sr-only">Buscar organización</span>
+        <input id="victim-q" type="search" name="q" value="{{ filters.q }}" maxlength="120"
+               placeholder="Buscar organización o dominio…"
+               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+      </label>
+      <fieldset class="flex flex-wrap gap-1 text-sm">
+        <legend class="sr-only">Zona</legend>
+        {% for key, label in [("", "Todo el mundo"), ("chile", "🇨🇱 Chile"), ("latam", "Latinoamérica")] %}
+        <label class="cursor-pointer">
+          <input type="radio" name="zona" value="{{ key }}" class="peer sr-only" {{ 'checked' if filters.zone == key }}>
+          <span class="block rounded-full bg-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-300 peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:peer-checked:bg-emerald-600">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+    </div>
+
+    <aside class="lg:sticky lg:top-20 lg:self-start">
+      <details class="rounded-lg border border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 lg:[&>summary]:hidden" open>
+        <summary class="cursor-pointer py-3 text-sm font-medium">Filtros</summary>
+
+        {% call group("Fecha de publicación", open=true) %}
+          <div class="flex flex-wrap gap-1">
+            {% for key, label in [("", "Todo"), ("today", "Hoy"), ("7d", "7 días"), ("30d", "30 días"), ("90d", "90 días")] %}
+            <label class="cursor-pointer">
+              <input type="radio" name="range" value="{{ key }}" class="peer sr-only" {{ 'checked' if filters.range == key }}>
+              <span class="block rounded bg-slate-100 px-2 py-1 text-xs peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 dark:bg-slate-800">{{ label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <label>Desde<input type="date" name="from" value="{{ filters.date_from or '' }}" class="mt-0.5 w-full rounded border border-slate-300 bg-white px-1 py-1 dark:border-slate-700 dark:bg-slate-950"></label>
+            <label>Hasta<input type="date" name="to" value="{{ filters.date_to or '' }}" class="mt-0.5 w-full rounded border border-slate-300 bg-white px-1 py-1 dark:border-slate-700 dark:bg-slate-950"></label>
+          </div>
+        {% endcall %}
+
+        {% call group("País", open=true) %}
+          <div class="max-h-64 overflow-y-auto pr-1">
+            {% for code, name, count in countries %}
+            {{ checkbox("pais", code, (code | flag) ~ " " ~ (name or code), code in filters.countries, count) }}
+            {% else %}
+            <p class="text-xs text-slate-500">Aún no hay datos.</p>
+            {% endfor %}
+          </div>
+        {% endcall %}
+
+        {% call group("Sector", open=true) %}
+          <div class="max-h-64 overflow-y-auto pr-1">
+            {% for sector, count in sectors %}{{ checkbox("sector", sector, sector, sector in filters.sectors, count) }}{% endfor %}
+          </div>
+        {% endcall %}
+
+        {% call group("Grupo de ransomware", open=filters.groups|length > 0) %}
+          <div class="max-h-64 overflow-y-auto pr-1">
+            {% for name, count in groups %}{{ checkbox("grupo", name, name, name in filters.groups, count) }}{% endfor %}
+          </div>
+        {% endcall %}
+
+        <noscript>
+          <button type="submit" class="my-3 w-full rounded bg-emerald-600 px-3 py-2 text-sm text-white">Aplicar</button>
+        </noscript>
+      </details>
+    </aside>
+  </form>
+
+  {% include "ransomware/_results.html" %}
+</div>
+{% endblock %}

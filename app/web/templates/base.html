@@ -25,6 +25,7 @@
       {% if user %}
       <nav class="flex items-center gap-3 text-sm">
         <a href="/" class="hover:underline">Noticias</a>
+        <a href="/empresas-vulneradas" class="hover:underline">Empresas vulneradas</a>
         {% if user.role == 'admin' %}
         <a href="/admin/sources" class="hover:underline">Fuentes</a>
         <a href="/admin/users" class="hover:underline">Usuarios</a>

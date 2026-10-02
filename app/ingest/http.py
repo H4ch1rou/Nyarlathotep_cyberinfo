@@ -232,8 +232,9 @@ class SafeFetcher:
         etag: str | None = None,
         last_modified: str | None = None,
         max_bytes: int | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> FetchResult:
-        headers = {"Accept": accept}
+        headers = {"Accept": accept, **(extra_headers or {})}
         if etag:
             headers["If-None-Match"] = etag
         if last_modified:

@@ -102,6 +102,7 @@ LABELS = {
 templates.env.filters["reltime"] = relative_time
 templates.env.filters["localdt"] = local_datetime
 templates.env.filters["minutes"] = minutes_label
+templates.env.filters["fromiso"] = lambda v: datetime.fromisoformat(v) if v else None
 templates.env.filters["until"] = until
 templates.env.globals["LABELS"] = LABELS
 templates.env.filters["safe_href"] = safe_href

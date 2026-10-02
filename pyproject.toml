@@ -21,6 +21,7 @@ dependencies = [
     "httpcore>=1.0,<2",
     "truststore>=0.9",
     "tzdata>=2024.1",
+    "pycountry>=24.6",
     "selectolax>=0.3.21",
     "defusedxml>=0.7.1",
     "nh3>=0.2.17",

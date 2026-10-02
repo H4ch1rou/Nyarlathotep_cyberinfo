@@ -73,6 +73,20 @@ def cmd_reclassify(args: argparse.Namespace) -> None:
             print(f"{recluster_all(db)} artículos agrupados en clusters.")
 
 
+def cmd_ransomware_now(_args: argparse.Namespace) -> None:
+    from app.ransomware.ingest import run_ransomware_ingest
+
+    print(f"ransomware.live: {run_ransomware_ingest(force=True)}")
+
+
+def cmd_ransomware_backfill(args: argparse.Namespace) -> None:
+    from app.ransomware.ingest import backfill
+
+    print(f"Carga histórica de {args.months} mes(es); ~1 min entre llamadas (rate limit).")
+    for month, result in backfill(args.months):
+        print(f"{month}: {result}")
+
+
 def cmd_check_feeds(_args: argparse.Namespace) -> None:
     from app.ingest.check import check_all
 
@@ -103,6 +117,13 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("reclassify", help="Reclasifica todos los artículos (tras editar rules)")
     p.add_argument("--recluster", action="store_true", help="Rehace también la deduplicación")
     p.set_defaults(func=cmd_reclassify)
+    sub.add_parser(
+        "ransomware-now", help="Consulta ransomware.live ahora (ignora el intervalo)"
+    ).set_defaults(func=cmd_ransomware_now)
+    p = sub.add_parser("ransomware-backfill", help="Carga víctimas de meses anteriores")
+    p.add_argument("--months", type=int, default=3, choices=range(1, 25), metavar="1-24")
+    p.set_defaults(func=cmd_ransomware_backfill)
+
     sub.add_parser("check-feeds", help="Verifica en vivo cada feed configurado").set_defaults(
         func=cmd_check_feeds
     )

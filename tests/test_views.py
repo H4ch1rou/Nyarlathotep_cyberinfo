@@ -361,7 +361,13 @@ def test_filter_read_by_read_date(user_client, db, data):
         "ransomware",
         "chrome",
     }
-    day = (utcnow() - timedelta(days=10)).date().isoformat()
+    # El filtro trabaja con fechas locales (DISPLAY_TIMEZONE), no UTC.
+    from zoneinfo import ZoneInfo
+
+    from app.settings import get_settings
+
+    tz = ZoneInfo(get_settings().display_timezone)
+    day = (utcnow() - timedelta(days=10)).astimezone(tz).date().isoformat()
     html = user_client.get(f"/?state=read&read_from={day}&read_to={day}").text
     assert titles(html, data) == {"chrome"}
 

@@ -11,6 +11,7 @@ from app.models.article import (
     article_category,
     article_cve,
 )
+from app.models.ransomware import RansomwareVictim
 from app.models.source import AppState, FetchLog, IngestRequest, Source
 from app.models.types import utcnow
 from app.models.user import ROLES, THEMES, LoginAttempt, User, UserSession
@@ -29,6 +30,7 @@ __all__ = [
     "FetchLog",
     "IngestRequest",
     "LoginAttempt",
+    "RansomwareVictim",
     "Source",
     "StoryCluster",
     "User",

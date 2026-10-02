@@ -1,0 +1,26 @@
+<section id="victim-results" class="min-w-0">
+  <div class="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+    <span>{{ total }} víctima{{ '' if total == 1 else 's' }} publicada{{ '' if total == 1 else 's' }}</span>
+    {% if filters.active_count %}
+    <span aria-hidden="true">·</span>
+    <a href="/empresas-vulneradas" class="text-emerald-700 hover:underline dark:text-emerald-400">Limpiar {{ filters.active_count }} filtro{{ '' if filters.active_count == 1 else 's' }}</a>
+    {% endif %}
+    <span class="htmx-indicator ml-auto" id="victims-indicator">Actualizando…</span>
+  </div>
+
+  <div id="victim-list" class="space-y-4">
+    {% include "ransomware/_items.html" %}
+  </div>
+
+  {% if not victims %}
+  <div class="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400">
+    No hay víctimas que coincidan con estos filtros.
+  </div>
+  {% endif %}
+
+  <p class="mt-6 text-xs text-slate-500 dark:text-slate-400">
+    Datos públicos de <a href="https://www.ransomware.live" target="_blank" rel="noopener noreferrer" class="underline">ransomware.live</a>.
+    Que un grupo publique a una organización en su muro es una reivindicación del atacante, no una confirmación del incidente.
+    Esta plataforma no almacena ni enlaza datos filtrados.
+  </p>
+</section>

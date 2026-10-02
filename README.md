@@ -20,12 +20,13 @@ Tailwind · feedparser / httpx / selectolax · APScheduler · Docker Compose.
 4. [Configuración](#configuración)
 5. [Frecuencia de actualización](#frecuencia-de-actualización)
 6. [Tiempo real](#tiempo-real)
-7. [Cómo agregar una fuente](#cómo-agregar-una-fuente)
-8. [Cómo agregar o ajustar reglas](#cómo-agregar-o-ajustar-reglas)
-9. [Escalar a PostgreSQL](#escalar-a-postgresql)
-10. [Seguridad](#seguridad)
-11. [Operación](#operación)
-12. [Preparado para la fase 2](#preparado-para-la-fase-2)
+7. [Empresas vulneradas (ransomware.live)](#empresas-vulneradas-ransomwarelive)
+8. [Cómo agregar una fuente](#cómo-agregar-una-fuente)
+9. [Cómo agregar o ajustar reglas](#cómo-agregar-o-ajustar-reglas)
+10. [Escalar a PostgreSQL](#escalar-a-postgresql)
+11. [Seguridad](#seguridad)
+12. [Operación](#operación)
+13. [Preparado para la fase 2](#preparado-para-la-fase-2)
 
 ---
 
@@ -261,6 +262,54 @@ worker ──INSERT──▶ SQLite ◀──max(id) cada 2 s── ArticleChang
    reintentando; al cerrar otra, conecta.
 9. **Limpieza:** cierra la pestaña; en `docker compose logs web` aparece `sse_close` para ese
    usuario.
+
+## Empresas vulneradas (ransomware.live)
+
+La sección **/empresas-vulneradas** lista las organizaciones que los grupos de ransomware
+publican en sus sitios de filtración, a partir de la API oficial de
+[ransomware.live](https://www.ransomware.live/api) (no se hace scraping).
+
+**API usada** (verificada el 2026-10-01):
+
+| | v2 (por defecto) | PRO (si defines `RANSOMWARE_LIVE_API_KEY`) |
+|---|---|---|
+| Base | `https://api.ransomware.live/v2` | `https://api-pro.ransomware.live` |
+| Autenticación | ninguna | cabecera `X-API-KEY` (key gratuita) |
+| Límite | 1 petición/min por endpoint | sin límite duro, 500 000 llamadas/mes, uso justo |
+| Endpoint | `/recentvictims` (100 más recientes) | `/victims/recent` |
+| Términos | **uso personal**, no corporativo | apto para uso corporativo |
+
+> Si la plataforma se usa en una organización, solicita la key PRO gratuita en
+> ransomware.live y defínela en `.env`: los términos de la v2 la limitan a uso personal.
+
+**Ingesta:** el job `ransomware` del worker (el mismo scheduler de las noticias) consulta cada
+`RANSOMWARE_LIVE_REFRESH_MINUTES` (30) minutos. Usa el mismo `SafeFetcher` (allowlist,
+anti-SSRF, timeouts, User-Agent identificable), y además:
+
+- **Rate limit propio:** como mínimo `RANSOMWARE_LIVE_MIN_INTERVAL_SECONDS` (65 s) entre
+  llamadas al mismo endpoint, persistido en la BD.
+- **Backoff exponencial ante 429/5xx o errores de red:** 5, 10, 20… minutos, hasta 6 h
+  (`RANSOMWARE_LIVE_BACKOFF_*`). Se respeta `Retry-After` y un éxito reinicia el contador.
+- **Caché:** si la respuesta es idéntica a la anterior (hash SHA-256), no se reprocesa.
+- **Upsert:** se deduplica por nombre + grupo + fecha de publicación, normalizados. Si un
+  registro existente trae datos nuevos se actualiza (`updated_at`), sin borrar los que ya
+  había.
+
+**Qué se guarda (y qué no):** víctima, dominio, país (ISO-2 y nombre en español), sector,
+grupo, fecha de publicación en el muro, fecha estimada del ataque si es distinta, descripción
+saneada y la URL de la ficha en ransomware.live. Se descartan explícitamente `claim_url`
+(enlace .onion al sitio del grupo), `screenshot` (captura del sitio de filtración),
+`infostealer`, `ransom` y `data_size`. De la descripción se eliminan URLs y menciones .onion,
+y solo se aceptan fichas `https://www.ransomware.live/...`.
+
+**Comandos:**
+
+```bash
+python -m app.cli ransomware-now                 # consulta ya (respeta rate limit y backoff)
+python -m app.cli ransomware-backfill --months 3 # histórico mes a mes (~1 min entre llamadas)
+```
+
+El estado del job (último resultado, error y backoff vigente) se ve en el panel de fuentes.
 
 ## Cómo agregar una fuente
 

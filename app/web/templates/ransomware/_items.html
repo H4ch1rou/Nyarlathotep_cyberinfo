@@ -1,0 +1,9 @@
+{% for v in victims %}
+{% include "ransomware/_card.html" %}
+{% endfor %}
+{% if has_more %}
+<div id="victims-load-more" hx-get="/empresas-vulneradas?{{ next_qs }}" hx-trigger="revealed" hx-target="this" hx-swap="outerHTML"
+     class="py-6 text-center text-sm text-slate-500">
+  <a href="/empresas-vulneradas?{{ next_qs }}" class="hover:underline">Más resultados</a>
+</div>
+{% endif %}

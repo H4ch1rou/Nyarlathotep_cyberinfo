@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.ingest.pipeline import next_fetch_at, refresh_interval
 from app.log import get_logger
-from app.models import ROLES, FetchLog, IngestRequest, Source, User, utcnow
+from app.models import ROLES, FetchLog, IngestRequest, RansomwareVictim, Source, User, utcnow
 from app.security.deps import require_admin
 from app.security.passwords import hash_password, validate_password_strength
 from app.security.sessions import destroy_user_sessions
@@ -37,6 +37,22 @@ def source_health(source: Source) -> str:
     if source.consecutive_failures > 0:
         return "yellow"
     return "green"
+
+
+def _ransomware_status(db: Session) -> dict:
+    from app.ransomware.client import backoff_until
+    from app.ransomware.ingest import load_status
+
+    s = get_settings()
+    status = load_status(db) or {}
+    return {
+        "enabled": s.ransomware_live_enabled,
+        "mode": "PRO (API key)" if s.ransomware_live_api_key else "v2 pública",
+        "every": s.ransomware_live_refresh_minutes,
+        "status": status,
+        "backoff_until": backoff_until(db),
+        "total": db.scalar(select(func.count()).select_from(RansomwareVictim)),
+    }
 
 
 def _latest_request(db: Session) -> IngestRequest | None:
@@ -66,6 +82,7 @@ def sources_panel(request: Request, db: Session = Depends(get_db)):
             "rows": rows,
             "counts": counts,
             "ingest": _latest_request(db),
+            "ransomware": _ransomware_status(db),
             "tick": get_settings().ingest_tick_minutes,
             "default_every": get_settings().ingest_interval_minutes,
         },
