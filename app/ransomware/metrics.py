@@ -22,8 +22,10 @@ from app.settings import get_settings
 PERIODS = {"12m": 12, "24m": 24, "all": None}
 ZONES = ("chile", "latam")
 MAX_MONTHS_ALL = 36
-TOP_COUNTRIES = 12
-TOP_SECTORS = 10
+TOP_COUNTRIES = 10
+TOP_SECTORS = 8
+TOP_GROUPS = 8
+TOP_LATAM = 8
 HEAT_BINS = 7
 MONTHS_ES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
@@ -35,6 +37,7 @@ class MonthBar:
     count: int
     pct: float = 0.0  # altura relativa al máximo (0-100)
     labeled: bool = False  # etiqueta directa (máximo y último mes)
+    x_pct: float = 0.0  # centro de la columna (0-100), para marcadores en HTML
 
     @property
     def label(self) -> str:
@@ -100,6 +103,37 @@ class Kpis:
 
 
 @dataclass
+class RankBar:
+    """Barra de un ranking (grupos, países de Latinoamérica)."""
+
+    name: str
+    count: int
+    pct: float
+    share: float
+    code: str | None = None
+    flag: str = ""
+    highlight: bool = False  # énfasis (p. ej. Chile en el ranking latinoamericano)
+
+
+@dataclass
+class Trend:
+    """Línea de casos por mes. Coordenadas en un viewBox 0-1000 × 0-100 (y invertida)."""
+
+    line: str  # puntos de los meses completos
+    partial: str  # tramo hacia el mes en curso (punteado: datos incompletos)
+    area: str
+    average: float  # promedio de los meses completos
+    last_complete: MonthBar | None
+    previous: MonthBar | None
+
+    @property
+    def delta_pct(self) -> float | None:
+        if not self.last_complete or not self.previous or not self.previous.count:
+            return None
+        return (self.last_complete.count - self.previous.count) * 100 / self.previous.count
+
+
+@dataclass
 class Metrics:
     zone: str
     period: str
@@ -110,6 +144,10 @@ class Metrics:
     countries: list[CountryRow]
     unknown_country: int
     sectors: list[SectorBar]
+    trend: Trend | None = None
+    groups: list[RankBar] = field(default_factory=list)
+    groups_total: int = 0
+    latam: list[RankBar] = field(default_factory=list)
     since: date | None = None
     empty: bool = field(default=False)
 
@@ -140,6 +178,34 @@ def _month_start(d: date, months_back: int) -> date:
     while m <= 0:
         y, m = y - 1, m + 12
     return date(y, m, 1)
+
+
+def _trend(months: list[MonthBar]) -> Trend | None:
+    if not months:
+        return None
+    n = len(months)
+
+    # Cada mes al centro de su columna: coincide con la zona de hover y la etiqueta del eje.
+    def x(i: int) -> float:
+        return (i + 0.5) * 1000 / n
+
+    def point(i: int, b: MonthBar) -> str:
+        return f"{x(i):.1f},{100 - b.pct:.1f}"
+
+    points = [point(i, b) for i, b in enumerate(months)]
+    complete = months[:-1]  # el último mes está en curso
+    line = " ".join(points[:-1]) if n > 1 else points[0]
+    partial = " ".join(points[-2:]) if n > 1 else ""
+    area = f"M{x(0):.1f},100 L{' L'.join(points)} L{x(n - 1):.1f},100 Z"
+    average = sum(b.count for b in complete) / len(complete) if complete else 0.0
+    return Trend(
+        line=line,
+        partial=partial,
+        area=area,
+        average=average,
+        last_complete=complete[-1] if complete else None,
+        previous=complete[-2] if len(complete) > 1 else None,
+    )
 
 
 def compute_metrics(db: Session, zone: str = "", period: str = "12m") -> Metrics:
@@ -184,8 +250,9 @@ def compute_metrics(db: Session, zone: str = "", period: str = "12m") -> Metrics
         months.append(MonthBar(start.year, start.month, by_month.get((start.year, start.month), 0)))
     max_month = max((m.count for m in months), default=0)
     ticks = nice_ticks(max_month)
-    for m in months:
+    for i, m in enumerate(months):
         m.pct = m.count * 100 / ticks[-1] if ticks[-1] else 0
+        m.x_pct = (i + 0.5) * 100 / len(months)
     if months:
         months[-1].labeled = True
         peak = max(months, key=lambda m: m.count)
@@ -268,7 +335,38 @@ def compute_metrics(db: Session, zone: str = "", period: str = "12m") -> Metrics
             )
         )
 
+    # --- Tendencia (línea) ------------------------------------------------------------------
+    trend = _trend(months)
+
+    # --- Grupos más activos -------------------------------------------------------------------
+    group_counts = Counter(r.group_name for r in rows).most_common()
+    top_groups = group_counts[:TOP_GROUPS]
+    max_group = top_groups[0][1] if top_groups else 0
+    groups = [RankBar(name, c, c * 100 / max_group, c * 100 / total) for name, c in top_groups]
+
+    # --- Latinoamérica por país (Chile destacado) -----------------------------------------------
+    latam_counts = Counter(r.country_code for r in rows if r.country_code in LATAM_CODES)
+    top_latam = latam_counts.most_common(TOP_LATAM)
+    max_latam = top_latam[0][1] if top_latam else 0
+    latam_total = sum(latam_counts.values()) or 1  # % sobre la región, no sobre el mundo
+    latam = [
+        RankBar(
+            names.get(code, code),
+            c,
+            c * 100 / max_latam,
+            c * 100 / latam_total,
+            code=code,
+            flag=flag(code),
+            highlight=code == "CL",
+        )
+        for code, c in top_latam
+    ]
+
     return Metrics(
+        trend=trend,
+        groups=groups,
+        groups_total=len(group_counts),
+        latam=latam,
         zone=zone,
         period=period,
         kpis=kpis,

@@ -306,10 +306,14 @@ y solo se aceptan fichas `https://www.ransomware.live/...`.
 
 - **KPIs:** víctimas publicadas en el periodo, últimos 30 días frente a los 30 previos,
   países afectados, grupos activos y sector más afectado.
-- **Casos por mes:** columnas mes a mes, incluidos los meses sin casos.
-- **Países por año:** heatmap de los 12 países con más víctimas; el resto se agrupa en "Otros".
+- **Tendencia mensual:** línea con área, promedio mensual y variación del último mes completo
+  frente al anterior; el mes en curso va punteado porque está incompleto.
+- **Grupos más activos:** los 8 grupos con más víctimas publicadas.
+- **Países por año:** heatmap de los 10 países con más víctimas; el resto se agrupa en "Otros".
+- **Latinoamérica por país:** ranking regional con Chile destacado y porcentaje sobre el
+  total de la región.
 - **Sectores de las empresas víctimas:** barras con cantidad y porcentaje; los 10 primeros y
-  luego "Otros" y "Sin clasificar".
+  luego "Otros" y "Sin clasificar" (top 8).
 - **Filtros:** una fila arriba con periodo (12 meses, 24 meses o todo el historial) y zona
   (mundo, Chile o Latinoamérica). Afectan a todo el dashboard.
 - **Detalle:** cada barra o celda tiene tooltip (hover y teclado) y lleva al listado filtrado.

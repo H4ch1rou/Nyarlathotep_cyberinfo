@@ -36,7 +36,10 @@
 @utility pos-b-* {
   bottom: calc(--value(integer) * 1%);
 }
-@source inline("bar-h-{0..100} bar-w-{0..100} pos-b-{0..100}");
+@utility pos-l-* {
+  left: calc(--value(integer) * 1%);
+}
+@source inline("bar-h-{0..100} bar-w-{0..100} pos-b-{0..100} pos-l-{0..100}");
 
 /* Tokens de color de los gráficos (paleta validada con validate_palette.js contra las
    superficies de la app: #ffffff claro, #0f172a oscuro). Una sola serie → slot 1 (azul);

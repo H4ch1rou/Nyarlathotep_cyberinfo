@@ -140,7 +140,9 @@ def test_requires_login(client):
 def test_dashboard_renders(user_client, seeded):
     html = user_client.get("/empresas-vulneradas/metricas").text
     for text in (
-        "Casos por mes",
+        "Tendencia mensual",
+        "Grupos más activos",
+        "Latinoamérica por país",
         "Países por año",
         "Sectores de las empresas víctimas",
         "Víctimas publicadas",
@@ -149,7 +151,9 @@ def test_dashboard_renders(user_client, seeded):
     ):
         assert text in html
     assert 'class="viz-root' in html
-    assert "bar-h-" in html and "heat-" in html and "data-tip-value" in html
+    assert "<polyline" in html and "bar-w-" in html and "heat-" in html
+    assert "data-tip-value" in html
+    assert "/empresas-vulneradas?grupo=akira" in html
     # Drill-down al listado con los filtros correspondientes.
     assert "/empresas-vulneradas?pais=CL&amp;from=" in html
     assert "/empresas-vulneradas?sector=Healthcare" in html
@@ -179,3 +183,43 @@ def test_dashboard_escapes_untrusted_values(user_client, db):
 def test_dashboard_empty_state(user_client):
     html = user_client.get("/empresas-vulneradas/metricas").text
     assert "ransomware-backfill" in html
+
+
+def test_trend_line_and_monthly_delta(db, seeded):
+    m = compute_metrics(db, "", "12m")
+    t = m.trend
+    assert len(t.line.split()) == 11  # meses completos
+    assert len(t.partial.split()) == 2  # tramo al mes en curso
+    assert t.area.startswith("M") and t.area.endswith("Z")
+    xs = [float(p.split(",")[0]) for p in t.line.split()]
+    assert xs == sorted(xs) and 0 < xs[0] < xs[-1] < 1000
+    ys = [float(p.split(",")[1]) for p in (t.line + " " + t.partial).split()]
+    assert all(0 <= y <= 100 for y in ys)
+    assert t.last_complete is m.months[-2] and t.previous is m.months[-3]
+    assert t.average == sum(b.count for b in m.months[:-1]) / 11
+    assert all(0 < b.x_pct < 100 for b in m.months)
+
+
+def test_groups_ranking(db, seeded):
+    m = compute_metrics(db, "", "12m")
+    assert m.groups_total == 4
+    assert m.groups[0].name == "akira" and m.groups[0].count == 4 and m.groups[0].pct == 100
+    assert [g.count for g in m.groups] == sorted((g.count for g in m.groups), reverse=True)
+
+
+def test_latam_ranking_highlights_chile(db, seeded):
+    m = compute_metrics(db, "", "12m")
+    codes = [c.code for c in m.latam]
+    assert codes == ["CL", "BR"] and "US" not in codes
+    assert m.latam[0].highlight and not m.latam[1].highlight
+    assert m.latam[0].flag == "🇨🇱"
+
+
+def test_latam_hidden_for_chile_zone(user_client, seeded):
+    html = user_client.get("/empresas-vulneradas/metricas?zona=chile").text
+    assert "Latinoamérica por país" not in html and "Tendencia mensual" in html
+
+
+def test_latam_share_is_over_region(db, seeded):
+    m = compute_metrics(db, "", "12m")
+    assert round(sum(c.share for c in m.latam)) == 100  # CL 2 + BR 1 sobre 3

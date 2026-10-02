@@ -1,9 +1,29 @@
-{# Dashboard de "Empresas vulneradas". HTML/CSS sin librería de gráficos (CSP estricta).
-   Una serie → color slot 1; heatmap → rampa secuencial de un tono; texto siempre en tokens
-   de texto, nunca en el color de la serie. Cada marca lleva tooltip (hover y foco) y todos los
-   valores están también en texto o en una tabla. #}
+{# Dashboard de "Empresas vulneradas". HTML/CSS/SVG sin librería de gráficos (CSP estricta).
+   Una serie → color slot 1; énfasis → slot 1 + gris; heatmap → rampa secuencial de un tono.
+   Texto siempre en tokens de texto. Cada marca tiene tooltip (hover y foco) y los valores
+   están también en texto o en una tabla. #}
 {% set zq = ('&zona=' ~ m.zone) if m.zone else '' %}
 {% set since_q = ('&from=' ~ m.since.isoformat()) if m.since else '' %}
+{% set card = "min-w-0 rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" %}
+
+{# Barra horizontal de ranking: etiqueta | barra | valor en la punta. #}
+{% macro hbar(label, count, share, pct, href=None, muted=False, color='viz-bar', prefix='') -%}
+  {% set inner %}
+    <span class="w-36 shrink-0 truncate text-sm {{ 'text-slate-500 dark:text-slate-400' if muted else '' }}" title="{{ label }}">{% if prefix %}<span aria-hidden="true">{{ prefix }}</span> {% endif %}{{ label }}</span>
+    <span class="flex min-w-0 flex-1 items-center gap-2">
+      <span class="viz-mark h-3 rounded-r {{ 'viz-bar-muted' if muted else color }} bar-w-{{ [(pct * 0.75) | round | int, 1] | max }}"></span>
+      <span class="shrink-0 text-xs tabular-nums text-slate-700 dark:text-slate-300">{{ count | num }} <span class="text-slate-500 dark:text-slate-400">· {{ '%.0f' | format(share) }}%</span></span>
+    </span>
+  {% endset %}
+  {% if href %}
+  <a href="{{ href }}" class="viz-hit flex items-center gap-3 rounded-sm"
+     data-tip-value="{{ count | num }} víctimas ({{ '%.1f' | format(share) }}%)" data-tip-label="{{ label }}">{{ inner }}</a>
+  {% else %}
+  <div class="viz-hit flex items-center gap-3 rounded-sm" tabindex="0"
+       data-tip-value="{{ count | num }} víctimas ({{ '%.1f' | format(share) }}%)" data-tip-label="{{ label }}">{{ inner }}</div>
+  {% endif %}
+{%- endmacro %}
+
 <section id="metrics" class="viz-root space-y-6 transition-opacity">
   {% if m.empty %}
   <div class="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400">
@@ -13,100 +33,141 @@
   {% else %}
 
   {# --- KPIs ------------------------------------------------------------------------------ #}
-  <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
-    <div class="col-span-2 rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-1 lg:row-span-1">
+  <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+    <div class="{{ card }} col-span-2 md:col-span-1">
       <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas publicadas</p>
       <p class="mt-1 text-5xl font-semibold leading-none">{{ m.kpis.total | num }}</p>
       <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ {'12m': 'últimos 12 meses', '24m': 'últimos 24 meses', 'all': 'todo el historial'}[m.period] }}</p>
     </div>
-    <div class="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="{{ card }}">
       <p class="text-sm text-slate-500 dark:text-slate-400">Últimos 30 días</p>
       <p class="mt-1 text-2xl font-semibold">{{ m.kpis.last30 | num }}</p>
       {% if m.kpis.delta_pct is not none %}
       {% set up = m.kpis.delta > 0 %}
       {# Más víctimas es peor: subida = crítico, bajada = bueno; siempre con flecha + texto. #}
       <p class="mt-1 text-xs {{ 'text-red-700 dark:text-red-400' if up else 'text-green-800 dark:text-green-500' if m.kpis.delta < 0 else 'text-slate-500' }}">
-        {{ '▲' if up else '▼' if m.kpis.delta < 0 else '=' }} {{ '%+.0f' | format(m.kpis.delta_pct) }}% vs 30 días previos ({{ m.kpis.prev30 | num }})
+        {{ '▲' if up else '▼' if m.kpis.delta < 0 else '=' }} {{ '%+.0f' | format(m.kpis.delta_pct) }}% vs 30 días previos
       </p>
       {% else %}
       <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Sin datos de los 30 días previos</p>
       {% endif %}
     </div>
-    <div class="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="{{ card }}">
       <p class="text-sm text-slate-500 dark:text-slate-400">Países afectados</p>
       <p class="mt-1 text-2xl font-semibold">{{ m.kpis.countries | num }}</p>
     </div>
-    <div class="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="{{ card }}">
       <p class="text-sm text-slate-500 dark:text-slate-400">Grupos activos</p>
       <p class="mt-1 text-2xl font-semibold">{{ m.kpis.groups | num }}</p>
     </div>
-    <div class="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="{{ card }}">
       <p class="text-sm text-slate-500 dark:text-slate-400">Sector más afectado</p>
       <p class="mt-1 truncate text-lg font-semibold" title="{{ m.kpis.top_sector or '—' }}">{{ m.kpis.top_sector or '—' }}</p>
     </div>
   </div>
 
-  {# --- Casos por mes ------------------------------------------------------------------------ #}
-  <figure class="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-    <figcaption class="mb-4">
-      <h2 class="font-semibold">Casos por mes</h2>
-      <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas publicadas en los muros de los grupos, por mes de publicación.</p>
-    </figcaption>
-    {% set top = m.month_ticks[-1] %}
-    {% set step = 3 if m.months|length > 18 else 1 %}
-    <div class="flex gap-2">
-      <div class="relative h-56 w-10 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400" aria-hidden="true">
-        {% for t in m.month_ticks %}
-        <span class="absolute right-0 translate-y-1/2 pos-b-{{ (t * 100 / top) | round | int }}">{{ t | num }}</span>
-        {% endfor %}
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="relative h-56 border-b viz-baseline">
-          {% for t in m.month_ticks[1:] %}
-          <div class="absolute inset-x-0 border-t viz-grid pos-b-{{ (t * 100 / top) | round | int }}" aria-hidden="true"></div>
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+    {# --- Tendencia mensual (línea + área) ------------------------------------------------ #}
+    {% set t = m.trend %}
+    <figure class="{{ card }} xl:col-span-2">
+      <figcaption class="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-semibold">Tendencia mensual</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas publicadas por mes. El último tramo (punteado) es el mes en curso, aún incompleto.</p>
+        </div>
+        <div class="flex gap-6 text-right text-sm">
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Promedio mensual</p>
+            <p class="font-semibold">{{ t.average | round | int | num }}</p>
+          </div>
+          {% if t.delta_pct is not none %}
+          {% set up = t.delta_pct > 0 %}
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ t.last_complete.label }} vs {{ t.previous.short }}</p>
+            <p class="font-semibold {{ 'text-red-700 dark:text-red-400' if up else 'text-green-800 dark:text-green-500' if t.delta_pct < 0 else '' }}">
+              {{ '▲' if up else '▼' if t.delta_pct < 0 else '=' }} {{ '%+.0f' | format(t.delta_pct) }}%
+            </p>
+          </div>
+          {% endif %}
+        </div>
+      </figcaption>
+      {% set top = m.month_ticks[-1] %}
+      {% set step = 3 if m.months|length > 18 else 1 %}
+      <div class="flex gap-2">
+        <div class="relative h-44 w-10 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400" aria-hidden="true">
+          {% for tk in m.month_ticks %}
+          <span class="absolute right-0 translate-y-1/2 pos-b-{{ (tk * 100 / top) | round | int }}">{{ tk | num }}</span>
           {% endfor %}
-          <div class="absolute inset-0 flex items-end gap-[2px]">
-            {% for b in m.months %}
-            {% set h = (b.pct | round | int) if b.pct >= 1 or b.count == 0 else 1 %}
-            <a href="/empresas-vulneradas?from={{ b.first_day.isoformat() }}&amp;to={{ b.last_day.isoformat() }}{{ zq }}"
-               class="viz-hit relative flex h-full min-w-0 flex-1 items-end justify-center rounded-sm focus:outline-none"
-               data-tip-value="{{ b.count | num }} caso{{ '' if b.count == 1 else 's' }}" data-tip-label="{{ b.label }}"
-               aria-label="{{ b.label }}: {{ b.count }} casos">
-              {% if b.labeled %}
-              <span class="absolute mb-1 text-xs font-medium tabular-nums text-slate-700 dark:text-slate-200 pos-b-{{ h if h < 92 else 92 }}">{{ b.count | num }}</span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="relative h-44 border-b viz-baseline">
+            {% for tk in m.month_ticks[1:] %}
+            <div class="absolute inset-x-0 border-t viz-grid pos-b-{{ (tk * 100 / top) | round | int }}" aria-hidden="true"></div>
+            {% endfor %}
+            <svg class="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="{{ t.area }}" fill="var(--viz-series-1)" fill-opacity="0.1"></path>
+              <polyline points="{{ t.line }}" fill="none" stroke="var(--viz-series-1)" stroke-width="2"
+                        stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
+              {% if t.partial %}
+              <polyline points="{{ t.partial }}" fill="none" stroke="var(--viz-series-1)" stroke-width="2"
+                        stroke-dasharray="4 4" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
               {% endif %}
-              <span class="viz-mark viz-bar w-full max-w-6 rounded-t bar-h-{{ h }}"></span>
-            </a>
+            </svg>
+            {# Marcador y etiqueta del último mes completo (etiquetado selectivo). #}
+            {% if t.last_complete %}
+            {% set lc = t.last_complete %}
+            <span class="absolute h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-white viz-bar dark:ring-slate-900 pos-l-{{ lc.x_pct | round | int }} pos-b-{{ lc.pct | round | int }}" aria-hidden="true"></span>
+            <span class="absolute mb-2 -translate-x-1/2 text-xs font-medium tabular-nums text-slate-700 dark:text-slate-200 pos-l-{{ lc.x_pct | round | int }} pos-b-{{ [lc.pct | round | int, 88] | min }}" aria-hidden="true">{{ lc.count | num }}</span>
+            {% endif %}
+            {# Zonas de hover/foco por mes con línea guía vertical. #}
+            <div class="absolute inset-0 flex">
+              {% for b in m.months %}
+              <a href="/empresas-vulneradas?from={{ b.first_day.isoformat() }}&amp;to={{ b.last_day.isoformat() }}{{ zq }}"
+                 class="viz-hit group relative flex h-full min-w-0 flex-1 justify-center focus:outline-none"
+                 data-tip-value="{{ b.count | num }} caso{{ '' if b.count == 1 else 's' }}{{ ' (mes en curso)' if loop.last else '' }}"
+                 data-tip-label="{{ b.label }}" aria-label="{{ b.label }}: {{ b.count }} casos">
+                <span class="w-px bg-slate-400 opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60 dark:bg-slate-500"></span>
+              </a>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="mt-1 flex text-xs text-slate-500 dark:text-slate-400" aria-hidden="true">
+            {% for b in m.months %}
+            <span class="min-w-0 flex-1 truncate text-center">{% if loop.index0 % step == 0 or loop.last %}{{ b.short }}{% if b.month == 1 or loop.first %} {{ b.year % 100 }}{% endif %}{% endif %}</span>
             {% endfor %}
           </div>
         </div>
-        <div class="mt-1 flex gap-[2px] text-xs text-slate-500 dark:text-slate-400" aria-hidden="true">
-          {% for b in m.months %}
-          <span class="min-w-0 flex-1 truncate text-center">{% if loop.index0 % step == 0 or loop.last %}{{ b.short }}{% if b.month == 1 or loop.first %} {{ b.year % 100 }}{% endif %}{% endif %}</span>
-          {% endfor %}
-        </div>
       </div>
-    </div>
-    <details class="mt-4 text-sm">
-      <summary class="cursor-pointer text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">Ver como tabla</summary>
-      <table class="mt-2 text-sm">
-        <thead><tr class="text-left text-xs text-slate-500"><th class="pr-6 font-medium">Mes</th><th class="text-right font-medium">Casos</th></tr></thead>
-        <tbody class="tabular-nums">
-          {% for b in m.months %}<tr><td class="pr-6">{{ b.label }}</td><td class="text-right">{{ b.count | num }}</td></tr>{% endfor %}
-        </tbody>
-      </table>
-    </details>
-  </figure>
+      <details class="mt-3 text-sm">
+        <summary class="cursor-pointer text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">Ver como tabla</summary>
+        <table class="mt-2 text-sm">
+          <thead><tr class="text-left text-xs text-slate-500"><th class="pr-6 font-medium">Mes</th><th class="text-right font-medium">Casos</th></tr></thead>
+          <tbody class="tabular-nums">
+            {% for b in m.months %}<tr><td class="pr-6">{{ b.label }}{{ ' (en curso)' if loop.last else '' }}</td><td class="text-right">{{ b.count | num }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </details>
+    </figure>
 
-  <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+    {# --- Grupos más activos --------------------------------------------------------------- #}
+    <figure class="{{ card }}">
+      <figcaption class="mb-4">
+        <h2 class="font-semibold">Grupos más activos</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas publicadas por grupo · top {{ m.groups | length }} de {{ m.groups_total | num }}.</p>
+      </figcaption>
+      <div class="space-y-2">
+        {% for g in m.groups %}
+        {{ hbar(g.name, g.count, g.share, g.pct, href='/empresas-vulneradas?grupo=' ~ (g.name | urlencode) ~ zq ~ since_q) }}
+        {% endfor %}
+      </div>
+    </figure>
+
     {# --- Países por año (heatmap; la tabla ES la vista de datos) --------------------------- #}
-    <figure class="min-w-0 rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <figcaption class="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 class="font-semibold">Países por año</h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas por país y año de publicación; más intenso = más casos (escala de raíz cuadrada). "Otros" va en neutro, fuera de la escala.</p>
-        </div>
-        <div class="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400" aria-hidden="true">
+    <figure class="{{ card }}">
+      <figcaption class="mb-3">
+        <h2 class="font-semibold">Países por año</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas por país y año; más intenso = más casos (escala de raíz cuadrada).</p>
+        <div class="mt-2 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400" aria-hidden="true">
           <span>Menos</span>
           {% for i in range(1, 8) %}<span class="inline-block h-3 w-4 rounded-sm heat-{{ i }}"></span>{% endfor %}
           <span>Más</span>
@@ -117,74 +178,76 @@
           <thead>
             <tr class="text-xs text-slate-500 dark:text-slate-400">
               <th scope="col" class="text-left font-medium">País</th>
-              {% for y in m.years %}<th scope="col" class="w-16 text-center font-medium tabular-nums">{{ y }}</th>{% endfor %}
-              <th scope="col" class="w-16 text-right font-medium">Total</th>
+              {% for y in m.years %}<th scope="col" class="w-14 text-center font-medium tabular-nums">{{ y }}</th>{% endfor %}
+              <th scope="col" class="w-12 text-right font-medium">Total</th>
             </tr>
           </thead>
           <tbody>
             {% for row in m.countries %}
             <tr>
-              <th scope="row" class="max-w-[12rem] truncate py-0.5 pr-2 text-left font-normal {{ 'text-slate-500 dark:text-slate-400' if row.is_other else '' }}" title="{{ row.name }}">
+              <th scope="row" class="max-w-[10rem] truncate py-0.5 pr-2 text-left font-normal {{ 'text-slate-500 dark:text-slate-400' if row.is_other else '' }}" title="{{ row.name }}">
                 {% if row.flag %}<span aria-hidden="true">{{ row.flag }}</span> {% endif %}{{ row.name }}
               </th>
               {% for c in row.cells %}
               <td class="p-0">
                 {% if c.count and not row.is_other %}
                 <a href="/empresas-vulneradas?pais={{ row.code }}&amp;from={{ c.year }}-01-01&amp;to={{ c.year }}-12-31"
-                   class="viz-hit block rounded-sm py-1.5 text-center text-xs font-medium tabular-nums heat-{{ c.bin }}"
+                   class="viz-hit block rounded-sm py-1 text-center text-xs font-medium tabular-nums heat-{{ c.bin }}"
                    data-tip-value="{{ c.count | num }} caso{{ '' if c.count == 1 else 's' }}" data-tip-label="{{ row.name }} · {{ c.year }}">{{ c.count | num }}</a>
                 {% elif c.count %}
-                <span class="viz-hit block rounded-sm py-1.5 text-center text-xs font-medium tabular-nums text-slate-600 heat-0 dark:text-slate-300" tabindex="0"
+                <span class="viz-hit block rounded-sm py-1 text-center text-xs font-medium tabular-nums text-slate-600 heat-0 dark:text-slate-300" tabindex="0"
                       data-tip-value="{{ c.count | num }} casos" data-tip-label="{{ row.name }} · {{ c.year }}">{{ c.count | num }}</span>
                 {% else %}
-                <span class="block rounded-sm py-1.5 text-center text-xs text-slate-400 heat-0" aria-label="sin casos">·</span>
+                <span class="block rounded-sm py-1 text-center text-xs text-slate-400 heat-0" aria-label="sin casos">·</span>
                 {% endif %}
               </td>
               {% endfor %}
-              <td class="pl-2 text-right text-xs font-semibold tabular-nums">{{ row.total | num }}</td>
+              <td class="pl-1 text-right text-xs font-semibold tabular-nums">{{ row.total | num }}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-      {% if m.unknown_country %}
-      <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{{ m.unknown_country | num }} víctima{{ '' if m.unknown_country == 1 else 's' }} sin país informado no se incluye{{ '' if m.unknown_country == 1 else 'n' }}.</p>
-      {% endif %}
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">"Otros" va en neutro, fuera de la escala.{% if m.unknown_country %} {{ m.unknown_country | num }} sin país informado.{% endif %}</p>
     </figure>
 
     {# --- Sectores ---------------------------------------------------------------------------- #}
-    <figure class="min-w-0 rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <figure class="{{ card }}">
       <figcaption class="mb-4">
         <h2 class="font-semibold">Sectores de las empresas víctimas</h2>
-        <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas por sector o actividad, en el periodo seleccionado.</p>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas por sector o actividad.</p>
       </figcaption>
-      <ul class="space-y-2">
+      <div class="space-y-2">
         {% for s in m.sectors %}
-        <li>
-          {% set inner %}
-            <span class="w-40 shrink-0 truncate text-sm {{ 'text-slate-500 dark:text-slate-400' if s.muted else '' }}" title="{{ s.name }}">{{ s.name }}</span>
-            <span class="flex min-w-0 flex-1 items-center gap-2">
-              <span class="viz-mark h-3 rounded-r {{ 'viz-bar-muted' if s.muted else 'viz-bar' }} bar-w-{{ [(s.pct * 0.8) | round | int, 1] | max }}"></span>
-              <span class="shrink-0 text-xs tabular-nums text-slate-700 dark:text-slate-300">{{ s.count | num }} <span class="text-slate-500 dark:text-slate-400">· {{ '%.0f' | format(s.share) }}%</span></span>
-            </span>
-          {% endset %}
-          {% if s.filter_value %}
-          <a href="/empresas-vulneradas?sector={{ s.filter_value | urlencode }}{{ zq }}{{ since_q }}"
-             class="viz-hit flex items-center gap-3 rounded-sm"
-             data-tip-value="{{ s.count | num }} víctimas ({{ '%.1f' | format(s.share) }}%)" data-tip-label="{{ s.name }}">{{ inner }}</a>
-          {% else %}
-          <div class="viz-hit flex items-center gap-3 rounded-sm" tabindex="0"
-               data-tip-value="{{ s.count | num }} víctimas ({{ '%.1f' | format(s.share) }}%)" data-tip-label="{{ s.name }}">{{ inner }}</div>
-          {% endif %}
-        </li>
+        {{ hbar(s.name, s.count, s.share, s.pct, href=('/empresas-vulneradas?sector=' ~ (s.filter_value | urlencode) ~ zq ~ since_q) if s.filter_value else None, muted=s.muted) }}
         {% endfor %}
-      </ul>
+      </div>
     </figure>
+
+    {# --- Latinoamérica por país (énfasis en Chile) ------------------------------------------ #}
+    {% if m.zone != 'chile' %}
+    {% set has_cl = m.latam | selectattr('highlight') | list | length > 0 %}
+    <figure class="{{ card }}">
+      <figcaption class="mb-4">
+        <h2 class="font-semibold">Latinoamérica por país</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Víctimas en países de la región y % sobre el total regional{% if has_cl %}; Chile destacado{% endif %}.</p>
+      </figcaption>
+      {% if m.latam %}
+      <div class="space-y-2">
+        {% for c in m.latam %}
+        {{ hbar(c.name, c.count, c.share, c.pct, href='/empresas-vulneradas?pais=' ~ c.code ~ since_q, color=('viz-bar' if c.highlight or not has_cl else 'viz-bar-muted'), prefix=c.flag) }}
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-sm text-slate-500 dark:text-slate-400">Sin víctimas en Latinoamérica en este periodo.</p>
+      {% endif %}
+    </figure>
+    {% endif %}
   </div>
 
   <p class="text-xs text-slate-500 dark:text-slate-400">
     Fuente: ransomware.live. Cuenta las organizaciones que los grupos publican en sus sitios de filtración; es una reivindicación del atacante, no una confirmación del incidente.
-    Haz clic en una barra o celda para ver esas víctimas en el listado.
+    Haz clic en un mes, barra o celda para ver esas víctimas en el listado.
   </p>
   {% endif %}
 </section>
