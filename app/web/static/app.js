@@ -161,6 +161,37 @@
     });
   }
 
+  // --- Tooltips de gráficos -----------------------------------------------------------------
+  // Marcas con data-tip-value/data-tip-label. Se insertan con textContent (datos no confiables).
+  function setupVizTooltip() {
+    var tip = document.getElementById("viz-tooltip");
+    if (!tip) return;
+    function show(target, x, y) {
+      tip.querySelector(".tip-value").textContent = target.getAttribute("data-tip-value") || "";
+      tip.querySelector(".tip-label").textContent = target.getAttribute("data-tip-label") || "";
+      tip.hidden = false;
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var left = Math.min(Math.max(8, x - w / 2), window.innerWidth - w - 8);
+      var top = y - h - 12 < 8 ? y + 16 : y - h - 12;
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    }
+    function hide() { tip.hidden = true; }
+    document.addEventListener("pointermove", function (e) {
+      var t = e.target.closest && e.target.closest("[data-tip-value]");
+      if (t) show(t, e.clientX, e.clientY); else hide();
+    });
+    document.addEventListener("focusin", function (e) {
+      var t = e.target.closest && e.target.closest("[data-tip-value]");
+      if (!t) return hide();
+      var r = t.getBoundingClientRect();
+      show(t, r.left + r.width / 2, r.top);
+    });
+    document.addEventListener("focusout", hide);
+    window.addEventListener("scroll", hide, { passive: true });
+  }
+
+  document.addEventListener("DOMContentLoaded", setupVizTooltip);
   document.addEventListener("DOMContentLoaded", setupLive);
   document.addEventListener("DOMContentLoaded", setupThemeToggle);
   document.addEventListener("click", markRead);

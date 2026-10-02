@@ -1,0 +1,7 @@
+<nav class="mb-4 flex gap-1 border-b border-slate-200 text-sm dark:border-slate-800" aria-label="Secciones de empresas vulneradas">
+  {% for href, key, label in [("/empresas-vulneradas", "list", "Listado"), ("/empresas-vulneradas/metricas", "metrics", "Métricas")] %}
+  <a href="{{ href }}"
+     class="-mb-px border-b-2 px-3 py-2 {{ 'border-emerald-600 font-medium text-slate-900 dark:text-white' if active == key else 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}"
+     {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>

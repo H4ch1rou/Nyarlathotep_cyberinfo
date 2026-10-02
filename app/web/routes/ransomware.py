@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import RansomwareVictim, User
 from app.ransomware.countries import LATAM_CODES, flag
+from app.ransomware.metrics import PERIODS, compute_metrics
 from app.security.deps import current_user
 from app.settings import get_settings
 from app.web.templating import render, templates
@@ -202,3 +203,27 @@ def victims_page(
         )
         return response
     return render(request, "ransomware/index.html", ctx)
+
+
+@router.get("/empresas-vulneradas/metricas")
+def victims_metrics(
+    request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)
+):
+    zone = request.query_params.get("zona", "")
+    period = request.query_params.get("periodo", "12m")
+    metrics = compute_metrics(db, zone, period)
+    ctx = {"m": metrics, "periods": PERIODS}
+    if (
+        request.headers.get("hx-request") == "true"
+        and request.headers.get("hx-target") == "metrics"
+    ):
+        response = render(request, "ransomware/_metrics.html", ctx)
+        params = {
+            k: v
+            for k, v in (("zona", metrics.zone), ("periodo", metrics.period))
+            if v and v != "12m"
+        }
+        qs = urlencode(params)
+        response.headers["HX-Push-Url"] = "/empresas-vulneradas/metricas" + (f"?{qs}" if qs else "")
+        return response
+    return render(request, "ransomware/metrics.html", ctx)

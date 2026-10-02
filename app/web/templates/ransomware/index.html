@@ -23,6 +23,8 @@
   <p class="text-sm text-slate-500 dark:text-slate-400">Organizaciones publicadas por grupos de ransomware en sus sitios de filtración, según ransomware.live.</p>
 </div>
 
+{% set active = "list" %}{% include "ransomware/_tabs.html" %}
+
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8">
   <form id="victim-filters" method="get" action="/empresas-vulneradas" class="contents"
         hx-get="/empresas-vulneradas" hx-target="#victim-results" hx-swap="outerHTML" hx-push-url="true"

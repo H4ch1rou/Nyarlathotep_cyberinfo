@@ -302,6 +302,22 @@ saneada y la URL de la ficha en ransomware.live. Se descartan explícitamente `c
 `infostealer`, `ransom` y `data_size`. De la descripción se eliminan URLs y menciones .onion,
 y solo se aceptan fichas `https://www.ransomware.live/...`.
 
+**Métricas** (`/empresas-vulneradas/metricas`, pestaña "Métricas"):
+
+- **KPIs:** víctimas publicadas en el periodo, últimos 30 días frente a los 30 previos,
+  países afectados, grupos activos y sector más afectado.
+- **Casos por mes:** columnas mes a mes, incluidos los meses sin casos.
+- **Países por año:** heatmap de los 12 países con más víctimas; el resto se agrupa en "Otros".
+- **Sectores de las empresas víctimas:** barras con cantidad y porcentaje; los 10 primeros y
+  luego "Otros" y "Sin clasificar".
+- **Filtros:** una fila arriba con periodo (12 meses, 24 meses o todo el historial) y zona
+  (mundo, Chile o Latinoamérica). Afectan a todo el dashboard.
+- **Detalle:** cada barra o celda tiene tooltip (hover y teclado) y lleva al listado filtrado.
+- **Implementación:** sin librería de gráficos ni estilos inline (CSP estricta). La paleta
+  está validada para daltonismo y contraste en modo claro y oscuro.
+- **Historial:** las métricas por año necesitan datos de meses anteriores. La primera vez
+  conviene ejecutar `ransomware-backfill --months 12` (o más).
+
 **Comandos:**
 
 ```bash

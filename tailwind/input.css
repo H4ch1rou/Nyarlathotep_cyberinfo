@@ -1,11 +1,95 @@
 @import "tailwindcss";
 
+/* Banderas: Windows no trae emojis de bandera (muestra "CL", "US"). Fuente libre vendorizada
+   (Twemoji Country Flags, CC-BY 4.0 / MIT, ver static/fonts) limitada a los indicadores
+   regionales: el resto del texto sigue en la fuente del sistema. */
+@font-face {
+  font-family: "Twemoji Country Flags";
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E,
+    U+E0073-E0074, U+E0077, U+E007F;
+  src: url("fonts/TwemojiCountryFlags.woff2") format("woff2");
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Twemoji Country Flags", ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
 /* Escanea plantillas y JS (las clases se generan en build, sin CSS inline: CSP estricta). */
 @source "../app/web/templates";
 @source "../app/web/static/app.js";
 
 /* Modo oscuro por clase en <html>, controlado por la preferencia del usuario. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* --- Visualización de datos ----------------------------------------------------------------
+   Alturas/anchos/posiciones porcentuales para barras sin atributos style (CSP sin
+   'unsafe-inline'). Se incluyen todas explícitamente porque las clases se arman dinámicamente
+   en las plantillas. */
+@utility bar-h-* {
+  height: calc(--value(integer) * 1%);
+}
+@utility bar-w-* {
+  width: calc(--value(integer) * 1%);
+}
+@utility pos-b-* {
+  bottom: calc(--value(integer) * 1%);
+}
+@source inline("bar-h-{0..100} bar-w-{0..100} pos-b-{0..100}");
+
+/* Tokens de color de los gráficos (paleta validada con validate_palette.js contra las
+   superficies de la app: #ffffff claro, #0f172a oscuro). Una sola serie → slot 1 (azul);
+   magnitud en heatmap → rampa secuencial azul de un solo tono. */
+.viz-root {
+  --viz-series-1: #2a78d6;
+  --viz-muted-bar: #c3c2b7;
+  --viz-grid: #e1e0d9;
+  --viz-baseline: #c3c2b7;
+  --viz-heat-0: #f8fafc;
+  --viz-heat-1: #cde2fb;
+  --viz-heat-2: #9ec5f4;
+  --viz-heat-3: #6da7ec;
+  --viz-heat-4: #3987e5;
+  --viz-heat-5: #256abf;
+  --viz-heat-6: #184f95;
+  --viz-heat-7: #0d366b;
+}
+.dark .viz-root {
+  --viz-series-1: #3987e5;
+  --viz-muted-bar: #52514e;
+  --viz-grid: #1e293b;
+  --viz-baseline: #334155;
+  /* En oscuro, más casos = más contraste con la superficie (más claro). */
+  --viz-heat-0: #0b1220;
+  --viz-heat-1: #0d366b;
+  --viz-heat-2: #104281;
+  --viz-heat-3: #184f95;
+  --viz-heat-4: #1c5cab;
+  --viz-heat-5: #2a78d6;
+  --viz-heat-6: #5598e7;
+  --viz-heat-7: #86b6ef;
+}
+.viz-bar { background-color: var(--viz-series-1); }
+.viz-bar-muted { background-color: var(--viz-muted-bar); }
+.viz-grid { border-color: var(--viz-grid); }
+.viz-baseline { border-color: var(--viz-baseline); }
+.heat-0 { background-color: var(--viz-heat-0); }
+.heat-1 { background-color: var(--viz-heat-1); color: #0b0b0b; }
+.heat-2 { background-color: var(--viz-heat-2); color: #0b0b0b; }
+.heat-3 { background-color: var(--viz-heat-3); color: #0b0b0b; }
+.heat-4 { background-color: var(--viz-heat-4); color: #ffffff; }
+.heat-5 { background-color: var(--viz-heat-5); color: #ffffff; }
+.heat-6 { background-color: var(--viz-heat-6); color: #ffffff; }
+.heat-7 { background-color: var(--viz-heat-7); color: #ffffff; }
+.dark .heat-1, .dark .heat-2, .dark .heat-3, .dark .heat-4, .dark .heat-5 { color: #ffffff; }
+.dark .heat-6, .dark .heat-7 { color: #0b0b0b; }
+/* Al pasar el mouse o enfocar, la marca "responde". */
+.viz-hit:hover .viz-mark,
+.viz-hit:focus-visible .viz-mark { filter: brightness(1.15); }
+.viz-hit:focus-visible { outline: 2px solid var(--viz-series-1); outline-offset: 2px; }
+/* Al refrescar por filtros se conserva el render anterior atenuado (sin skeleton). */
+#metrics.htmx-request { opacity: 0.5; }
 
 @layer components {
   .chip {

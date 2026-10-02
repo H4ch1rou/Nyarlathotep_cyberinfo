@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Métricas · Empresas vulneradas · Nyarlathotep_cyberinfo{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="text-xl font-semibold">Empresas vulneradas</h1>
+  <p class="text-sm text-slate-500 dark:text-slate-400">Organizaciones publicadas por grupos de ransomware en sus sitios de filtración, según ransomware.live.</p>
+</div>
+{% set active = "metrics" %}{% include "ransomware/_tabs.html" %}
+
+{# Una sola fila de filtros, arriba de todo lo que afecta: todas las métricas usan el mismo corte. #}
+<form id="metrics-filters" method="get" action="/empresas-vulneradas/metricas"
+      class="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm"
+      hx-get="/empresas-vulneradas/metricas" hx-target="#metrics" hx-swap="outerHTML" hx-push-url="true"
+      hx-trigger="change" hx-indicator="#metrics">
+  <fieldset class="flex flex-wrap items-center gap-1">
+    <legend class="sr-only">Periodo</legend>
+    <span class="mr-1 text-slate-500 dark:text-slate-400">Periodo</span>
+    {% for key, label in [("12m", "Últimos 12 meses"), ("24m", "Últimos 24 meses"), ("all", "Todo el historial")] %}
+    <label class="cursor-pointer">
+      <input type="radio" name="periodo" value="{{ key }}" class="peer sr-only" {{ 'checked' if m.period == key }}>
+      <span class="block rounded-full bg-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-300 peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:peer-checked:bg-emerald-600">{{ label }}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="flex flex-wrap items-center gap-1">
+    <legend class="sr-only">Zona</legend>
+    <span class="mr-1 text-slate-500 dark:text-slate-400">Zona</span>
+    {% for key, label in [("", "Todo el mundo"), ("chile", "🇨🇱 Chile"), ("latam", "Latinoamérica")] %}
+    <label class="cursor-pointer">
+      <input type="radio" name="zona" value="{{ key }}" class="peer sr-only" {{ 'checked' if m.zone == key }}>
+      <span class="block rounded-full bg-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-300 peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:peer-checked:bg-emerald-600">{{ label }}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <noscript><button type="submit" class="rounded bg-emerald-600 px-3 py-1 text-white">Aplicar</button></noscript>
+</form>
+
+{% include "ransomware/_metrics.html" %}
+<div id="viz-tooltip" role="tooltip" hidden
+     class="pointer-events-none fixed z-40 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
+  <div class="tip-value font-semibold text-slate-900 dark:text-white"></div>
+  <div class="tip-label text-xs text-slate-500 dark:text-slate-400"></div>
+</div>
+{% endblock %}
