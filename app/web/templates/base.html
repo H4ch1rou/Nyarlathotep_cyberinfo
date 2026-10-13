@@ -22,28 +22,31 @@
       <a href="/" class="font-semibold tracking-tight">
         <span class="text-emerald-600 dark:text-emerald-400">Nyarlathotep</span>_cyberinfo
       </a>
-      {% if user %}
       <nav class="flex items-center gap-3 text-sm">
         <a href="/" class="hover:underline">Noticias</a>
         <a href="/empresas-vulneradas" class="hover:underline">Empresas vulneradas</a>
-        {% if user.role == 'admin' %}
+        {% if user and user.role == 'admin' %}
         <a href="/admin/sources" class="hover:underline">Fuentes</a>
         <a href="/admin/users" class="hover:underline">Usuarios</a>
         {% endif %}
       </nav>
       <div class="ml-auto flex items-center gap-3 text-sm">
-        <button type="button" id="theme-toggle" data-current="{{ user.theme }}"
+        <button type="button" id="theme-toggle" data-persist="{{ 'true' if user else 'false' }}"
                 class="rounded border border-slate-300 px-2 py-1 dark:border-slate-700"
                 title="Cambiar tema" aria-label="Cambiar tema">
           <span class="dark:hidden">☾</span><span class="hidden dark:inline">☀</span>
         </button>
+        {% if user %}
         <a href="/account/password" class="hidden text-slate-500 hover:underline sm:inline dark:text-slate-400" title="Cambiar contraseña">{{ user.name }}</a>
         <form method="post" action="/logout">
           {{ csrf_input(request) }}
           <button type="submit" class="rounded bg-slate-200 px-2 py-1 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700">Salir</button>
         </form>
+        {% else %}
+        {# Acceso libre de lectura; el login solo es necesario para administrar. #}
+        <a href="/login" class="text-slate-500 hover:underline dark:text-slate-400" title="Acceso para administradores">Ingresar</a>
+        {% endif %}
       </div>
-      {% endif %}
     </div>
   </header>
   <main class="w-full px-4 py-6 lg:px-6">

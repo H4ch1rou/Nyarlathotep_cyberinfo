@@ -21,7 +21,7 @@ from app.db import SessionLocal
 from app.log import get_logger
 from app.models import Article, Category, Source, User
 from app.realtime.hub import current_max_article_id, get_hub
-from app.security.deps import current_user
+from app.security.deps import optional_user
 from app.settings import get_settings
 from app.web.filters import ArticleFilters, build_query
 from app.web.routes.articles import _views
@@ -55,10 +55,11 @@ def _load_filters(params) -> ArticleFilters:
     return ArticleFilters.from_params(params, sources, categories)
 
 
-def fetch_cards(filters: ArticleFilters, user_id: int, after_id: int) -> list[tuple[int, str]]:
+def fetch_cards(filters: ArticleFilters, user: User | None, after_id: int) -> list[tuple[int, str]]:
     """Tarjetas renderizadas de los artículos con id > after_id que cumplen los filtros,
     en orden ascendente (las más nuevas al final, para insertarlas con afterbegin)."""
     limit = get_settings().sse_replay_limit
+    user_id = user.id if user else 0
     with SessionLocal() as db:
         stmt = (
             build_query(db, filters, user_id)
@@ -71,13 +72,17 @@ def fetch_cards(filters: ArticleFilters, user_id: int, after_id: int) -> list[tu
         if not articles:
             return []
         template = templates.get_template("partials/_item.html")
-        return [(v.article.id, template.render(item=v)) for v in _views(db, articles, user_id)]
+        return [
+            (v.article.id, template.render(item=v, user=user))
+            for v in _views(db, articles, user_id)
+        ]
 
 
 async def event_stream(
     request: Request,
     filters: ArticleFilters,
-    user_id: int,
+    user: User | None,
+    limiter_key: str,
     last_id: int | None,
 ) -> AsyncIterator[str]:
     hub = get_hub()
@@ -88,14 +93,14 @@ async def event_stream(
         cursor = baseline if last_id is None else min(last_id, baseline)
         yield "retry: 5000\n\n"
         yield format_event("sync", "sync", event_id=cursor)
-        log.info("sse_open", user_id=user_id, resume_from=last_id)
+        log.info("sse_open", client=limiter_key, resume_from=last_id)
 
         pending = last_id is not None and last_id < baseline  # hay que reenviar lo perdido
         while True:
             if pending or sub.lagged:
                 sub.lagged = False
                 pending = False
-                cards = await run_in_threadpool(fetch_cards, filters, user_id, cursor)
+                cards = await run_in_threadpool(fetch_cards, filters, user, cursor)
                 for article_id, html in cards:
                     yield format_event("noticia", html, event_id=article_id)
                     cursor = max(cursor, article_id)
@@ -113,27 +118,32 @@ async def event_stream(
     finally:
         # También se ejecuta cuando se cancela la tarea porque el cliente cerró la conexión.
         hub.unsubscribe(sub)
-        hub.limiter.release(user_id)
-        log.info("sse_close", user_id=user_id)
+        hub.limiter.release(limiter_key)
+        log.info("sse_close", client=limiter_key)
 
 
 @router.get("/stream/noticias")
-async def stream_noticias(request: Request, user: User = Depends(current_user)):
+async def stream_noticias(request: Request, user: User | None = Depends(optional_user)):
+    """Público. El límite de conexiones se cuenta por usuario o, si es anónimo, por IP."""
     hub = get_hub()
-    if not hub.limiter.acquire(user.id):
-        log.warning("sse_limit_reached", user_id=user.id)
+    client_ip = request.client.host if request.client else "unknown"
+    limiter_key = f"user:{user.id}" if user else f"ip:{client_ip}"
+    if not hub.limiter.acquire(limiter_key):
+        log.warning("sse_limit_reached", client=limiter_key)
         return PlainTextResponse("Demasiadas conexiones en tiempo real abiertas", status_code=429)
     try:
         filters = await run_in_threadpool(_load_filters, request.query_params)
     except Exception:
-        hub.limiter.release(user.id)
+        hub.limiter.release(limiter_key)
         raise
+    if user is None:
+        filters.state = "unread"  # sin cuenta no hay estado: todas las noticias
     last_id = _parse_event_id(request.headers.get("last-event-id"))
     from_query = _parse_event_id(request.query_params.get("last_event_id"))
     if from_query is not None:
         last_id = max(last_id or 0, from_query)
     return StreamingResponse(
-        event_stream(request, filters, user.id, last_id),
+        event_stream(request, filters, user, limiter_key, last_id),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",

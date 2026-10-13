@@ -61,17 +61,23 @@ def test_logout_destroys_session(client, db):
     resp = client.post("/logout", data={"csrf_token": token}, follow_redirects=False)
     assert resp.status_code == 303
     assert db.query(UserSession).count() == 0
-    assert client.get("/", follow_redirects=False).status_code == 303
+    # La lectura es pública: tras salir se sigue viendo el sitio, pero sin sesión.
+    html = client.get("/").text
+    assert "Ingresar" in html and "Salir" not in html
+    assert client.get("/account/password", follow_redirects=False).status_code == 303
 
 
-def test_anonymous_redirected_to_login(client):
+def test_anonymous_can_read_but_not_administer(client):
     resp = client.get("/", follow_redirects=False)
-    assert resp.status_code == 303
-    assert resp.headers["location"] == "/login"
+    assert resp.status_code == 200
+    assert 'href="/login"' in resp.text and "Salir" not in resp.text
+    assert "/admin/sources" not in resp.text
+    resp = client.get("/admin/sources", follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/login"
 
 
 def test_htmx_anonymous_gets_hx_redirect(client):
-    resp = client.get("/", headers={"HX-Request": "true"}, follow_redirects=False)
+    resp = client.get("/admin/sources", headers={"HX-Request": "true"}, follow_redirects=False)
     assert resp.status_code == 401
     assert resp.headers["hx-redirect"] == "/login"
 

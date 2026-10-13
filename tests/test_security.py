@@ -92,7 +92,7 @@ def test_session_idle_expiration(client, db):
     sess = db.query(UserSession).one()
     sess.last_seen_at = utcnow() - timedelta(hours=10)
     db.commit()
-    assert client.get("/", follow_redirects=False).status_code == 303
+    assert client.get("/account/password", follow_redirects=False).status_code == 303
     assert db.query(UserSession).count() == 0
 
 
@@ -102,13 +102,13 @@ def test_session_absolute_expiration(client, db):
     sess = db.query(UserSession).one()
     sess.created_at = utcnow() - timedelta(days=30)
     db.commit()
-    assert client.get("/", follow_redirects=False).status_code == 303
+    assert client.get("/account/password", follow_redirects=False).status_code == 303
 
 
 def test_forged_session_cookie_rejected(client, db):
     make_user(db, "ana@example.com")
     client.cookies.set("cyberinfo_session", "x" * 43)
-    assert client.get("/", follow_redirects=False).status_code == 303
+    assert client.get("/account/password", follow_redirects=False).status_code == 303
 
 
 def test_session_token_not_stored_in_clear(client, db):

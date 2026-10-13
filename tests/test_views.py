@@ -393,3 +393,35 @@ def test_read_filters_roundtrip():
     )
     assert f.read_range == "7d" and f.sort == "read" and f.active_count == 1
     assert ArticleFilters.from_params(QueryParams(f.query_string()), set(), set()) == f
+
+
+# --- Acceso público (sin cuenta) ---------------------------------------------------------------
+def test_anonymous_sees_all_news_without_personal_actions(client, data):
+    html = client.get("/").text
+    assert titles(html, data) == {"ransomware", "chrome", "alerta", "old"}
+    assert 'target="_blank" rel="noopener noreferrer"' in html
+    assert "data-mark-read" not in html
+    assert '"action": "favorite"' not in html
+    assert 'name="state"' not in html and "Leídas recientemente" not in html
+    assert 'data-persist="false"' in html
+
+
+def test_anonymous_filters_work(client, data):
+    assert titles(client.get("/?category=ransomware").text, data) == {"ransomware"}
+    assert titles(client.get("/?q=CVE-2026-1111").text, data) == {"chrome"}
+
+
+def test_anonymous_personal_state_params_ignored(client, data):
+    for qs in ("state=favorites", "state=read", "state=read&read_range=today", "sort=read"):
+        assert titles(client.get(f"/?{qs}").text, data) == {"ransomware", "chrome", "alerta", "old"}
+
+
+def test_anonymous_cannot_change_state(client, data):
+    from tests.conftest import csrf_from
+
+    token = csrf_from(client.get("/login").text)
+    for path in (f"/articles/{data['chrome'].id}/read", f"/articles/{data['chrome'].id}/state"):
+        resp = client.post(
+            path, data={"action": "favorite", "csrf_token": token}, follow_redirects=False
+        )
+        assert resp.status_code == 303 and resp.headers["location"] == "/login"

@@ -133,8 +133,9 @@ def user_client(client, db):
     return client
 
 
-def test_requires_login(client):
-    assert client.get("/empresas-vulneradas/metricas", follow_redirects=False).status_code == 303
+def test_metrics_are_public(client, seeded):
+    resp = client.get("/empresas-vulneradas/metricas", follow_redirects=False)
+    assert resp.status_code == 200 and "Tendencia mensual" in resp.text
 
 
 def test_dashboard_renders(user_client, seeded):

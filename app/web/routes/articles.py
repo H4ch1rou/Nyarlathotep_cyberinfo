@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Article, Category, Source, User, UserArticleState, utcnow
-from app.security.deps import current_user
+from app.security.deps import current_user, optional_user
 from app.settings import get_settings
 from app.web.filters import ArticleFilters, build_query
 from app.web.templating import render
@@ -45,16 +45,20 @@ def _lookups(db: Session) -> tuple[list[Source], list[Category]]:
     return sources, categories
 
 
-def _views(db: Session, articles: list[Article], user_id: int) -> list[ArticleView]:
+def _views(db: Session, articles: list[Article], user_id: int | None) -> list[ArticleView]:
     ids = [a.id for a in articles]
-    states = {
-        s.article_id: s
-        for s in db.scalars(
-            select(UserArticleState).where(
-                UserArticleState.user_id == user_id, UserArticleState.article_id.in_(ids)
+    states = (
+        {
+            s.article_id: s
+            for s in db.scalars(
+                select(UserArticleState).where(
+                    UserArticleState.user_id == user_id, UserArticleState.article_id.in_(ids)
+                )
             )
-        )
-    }
+        }
+        if user_id
+        else {}
+    )
     cluster_ids = {a.cluster_id for a in articles if a.cluster_id}
     members: dict[int, list[Article]] = {}
     if cluster_ids:
@@ -75,16 +79,28 @@ def _views(db: Session, articles: list[Article], user_id: int) -> list[ArticleVi
 
 
 @router.get("/")
-def index(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def index(
+    request: Request,
+    user: User | None = Depends(optional_user),
+    db: Session = Depends(get_db),
+):
+    """Lectura pública. Con sesión se aplican favoritas/lecturas del usuario."""
     sources, categories = _lookups(db)
     filters = ArticleFilters.from_params(
         request.query_params, {s.id for s in sources}, {c.slug for c in categories}
     )
+    if user is None:
+        # Sin cuenta no hay favoritas ni lecturas: se muestran todas las noticias.
+        filters.state = "unread"
+        filters.read_range, filters.read_from, filters.read_to = "", None, None
+        if filters.sort == "read":
+            filters.sort = "date"
+    user_id = user.id if user else 0
     page_size = get_settings().page_size
-    stmt = build_query(db, filters, user.id)
+    stmt = build_query(db, filters, user_id)
     rows = db.scalars(stmt.offset((filters.page - 1) * page_size).limit(page_size + 1)).all()
     has_more = len(rows) > page_size
-    items = _views(db, list(rows[:page_size]), user.id)
+    items = _views(db, list(rows[:page_size]), user_id)
     ctx = {
         "filters": filters,
         "items": items,

@@ -220,9 +220,21 @@ def _wait(predicate, timeout=5.0):
     return False
 
 
-def test_stream_requires_login(live_server):
-    resp = httpx.get(f"{live_server}/stream/noticias", follow_redirects=False)
-    assert resp.status_code == 303
+def test_stream_is_public_and_limited_per_ip(live_server, db, sources):
+    client = httpx.Client(base_url=live_server, timeout=10)
+    with (
+        client.stream("GET", "/stream/noticias") as s1,
+        client.stream("GET", "/stream/noticias") as s2,
+    ):
+        r1, r2 = SSEReader(s1), SSEReader(s2)
+        r1.next_named("sync")
+        r2.next_named("sync")
+        art = add_article(db, "alpha", "Public live story")
+        ev = r1.next_named("noticia")
+        assert ev["id"] == str(art.id)
+        # Visitante anónimo: sin botón de favorita ni registro de lectura.
+        assert "data-mark-read" not in ev["data"] and '"action": "favorite"' not in ev["data"]
+        assert client.get("/stream/noticias").status_code == 429  # límite por IP (2 en tests)
 
 
 def test_stream_sync_heartbeat_and_new_article(live_server, db, sources):

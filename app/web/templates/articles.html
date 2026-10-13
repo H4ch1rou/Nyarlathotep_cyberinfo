@@ -31,6 +31,7 @@
                placeholder="Buscar texto o CVE (p. ej. CVE-2024-3400)…"
                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
       </label>
+      {% if user %}
       <fieldset class="flex flex-wrap gap-1 text-sm">
         <legend class="sr-only">Estado</legend>
         {% for key, label in LABELS.state.items() %}
@@ -40,12 +41,13 @@
         </label>
         {% endfor %}
       </fieldset>
+      {% endif %}
       <label class="text-sm">
         <span class="sr-only">Ordenar</span>
         <select name="sort" class="rounded-lg border border-slate-300 bg-white px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
           <option value="date" {{ 'selected' if filters.sort == 'date' }}>Más recientes</option>
           <option value="criticality" {{ 'selected' if filters.sort == 'criticality' }}>Criticidad</option>
-          <option value="read" {{ 'selected' if filters.sort == 'read' }}>Leídas recientemente</option>
+          {% if user %}<option value="read" {{ 'selected' if filters.sort == 'read' }}>Leídas recientemente</option>{% endif %}
         </select>
       </label>
     </div>

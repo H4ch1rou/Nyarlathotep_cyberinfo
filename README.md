@@ -4,8 +4,8 @@ Agregador multiusuario de noticias de ciberseguridad. Reúne 25 fuentes (medios,
 alertas oficiales, fuentes en español y comunidad), las clasifica por reglas (categoría,
 CVEs, criticidad con el catálogo KEV de CISA, región Chile/LATAM), agrupa las historias
 repetidas entre fuentes y las presenta en una vista con filtros, en la que cada usuario puede
-marcar noticias como favoritas; la lectura se registra sola al abrir el link original, con su
-fecha, para filtrar después por lo leído.
+consultar todo **sin cuenta**. Quien inicia sesión puede además marcar favoritas y lleva un
+registro automático de lo leído (con fecha). El login es obligatorio solo para administrar.
 
 **Stack:** Python 3.12 · FastAPI · SQLAlchemy 2 + Alembic · SQLite (WAL) · Jinja2 + HTMX +
 Tailwind · feedparser / httpx / selectolax · APScheduler · Docker Compose.
@@ -86,7 +86,7 @@ docker compose up --build -d
 docker compose exec web python -m app.cli create-admin --email admin@example.com
 ```
 
-Abre <http://localhost:9080> e ingresa. El worker lanza una ingesta al arrancar, así que las
+Abre <http://localhost:9080>: la lectura es **libre, sin cuenta**. Ingresa (enlace "Ingresar") solo para administrar. El worker lanza una ingesta al arrancar, así que las
 noticias aparecen en uno o dos minutos. Logs:
 
 ```bash
@@ -424,7 +424,7 @@ Con PostgreSQL puedes escalar `web` horizontalmente. El worker sigue siendo una 
 | Sesiones | Token aleatorio en cookie `HttpOnly`, `SameSite=Lax` y `Secure` configurable; en la BD solo se guarda su SHA-256; el token rota en el login; expiración por inactividad y absoluta; se invalida al desactivar el usuario o al cambiar la contraseña o el rol |
 | CSRF | Token sincronizado por sesión (cookie anónima antes del login), exigido en **todas** las rutas POST (test que las recorre), más una verificación de `Origin`; HTMX lo envía en `X-CSRF-Token` |
 | Login | Rate limit persistido en la BD por email y por IP, con bloqueo temporal; mensaje de error genérico |
-| Autorización | `require_admin` en todo `/admin`; el estado de un artículo siempre usa el `user_id` de la sesión (sin IDOR) |
+| Autorización | Lectura pública (noticias, empresas vulneradas, métricas y stream SSE). Login solo para `/admin` (`require_admin`), favoritas, lecturas y la cuenta propia; el estado de un artículo siempre usa el `user_id` de la sesión (sin IDOR) |
 | XSS | El contenido de los feeds pasa a texto plano con `nh3`; el autoescape de Jinja está activo y ninguna plantilla usa `|safe` (hay un test); los links solo aceptan http/https; todo `target="_blank"` lleva `rel="noopener noreferrer"` |
 | XML | `defusedxml` rechaza entidades y DTD externos (XXE, billion laughs) antes de pasar el contenido a feedparser |
 | SSRF | Allowlist de dominios de `sources.yaml`; la IP se valida **al conectar** (backend de red de httpcore) y se rechazan las privadas, loopback, link-local, reservadas y multicast; las redirecciones son manuales y se revalidan; solo puertos 80/443 y sin credenciales en la URL |

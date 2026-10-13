@@ -13,7 +13,7 @@ from app.db import get_db
 from app.models import RansomwareVictim, User
 from app.ransomware.countries import LATAM_CODES, flag
 from app.ransomware.metrics import PERIODS, compute_metrics
-from app.security.deps import current_user
+from app.security.deps import optional_user
 from app.settings import get_settings
 from app.web.templating import render, templates
 
@@ -169,7 +169,7 @@ templates.env.filters["flag"] = flag
 
 @router.get("/empresas-vulneradas")
 def victims_page(
-    request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)
+    request: Request, user: User | None = Depends(optional_user), db: Session = Depends(get_db)
 ):
     countries, sectors, groups = _facets(db)
     filters = VictimFilters.from_params(
@@ -207,7 +207,7 @@ def victims_page(
 
 @router.get("/empresas-vulneradas/metricas")
 def victims_metrics(
-    request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)
+    request: Request, user: User | None = Depends(optional_user), db: Session = Depends(get_db)
 ):
     zone = request.query_params.get("zona", "")
     period = request.query_params.get("periodo", "12m")

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from collections.abc import Hashable
 
 from sqlalchemy import func, select
 from starlette.concurrency import run_in_threadpool
@@ -76,26 +77,26 @@ class ArticleChangeFeed:
 
 
 class ConnectionLimiter:
-    """Conexiones SSE abiertas por usuario (por proceso web; ver README)."""
+    """Conexiones SSE abiertas por cliente (usuario o IP anónima), por proceso web."""
 
     def __init__(self, max_per_user: int):
         self.max_per_user = max_per_user
-        self._counts: dict[int, int] = {}
+        self._counts: dict[Hashable, int] = {}
 
-    def acquire(self, user_id: int) -> bool:
+    def acquire(self, user_id: Hashable) -> bool:
         if self._counts.get(user_id, 0) >= self.max_per_user:
             return False
         self._counts[user_id] = self._counts.get(user_id, 0) + 1
         return True
 
-    def release(self, user_id: int) -> None:
+    def release(self, user_id: Hashable) -> None:
         remaining = self._counts.get(user_id, 0) - 1
         if remaining > 0:
             self._counts[user_id] = remaining
         else:
             self._counts.pop(user_id, None)
 
-    def count(self, user_id: int) -> int:
+    def count(self, user_id: Hashable) -> int:
         return self._counts.get(user_id, 0)
 
 

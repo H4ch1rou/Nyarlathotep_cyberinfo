@@ -17,6 +17,8 @@
       root.classList.toggle("dark", next === "dark");
       root.setAttribute("data-theme", next);
       try { window.localStorage.setItem("theme", next); } catch (e) { /* ignorar */ }
+      // Visitantes sin cuenta: la preferencia queda solo en este navegador.
+      if (btn.getAttribute("data-persist") !== "true") return;
       var body = new URLSearchParams({ theme: next });
       fetch("/prefs/theme", {
         method: "POST",

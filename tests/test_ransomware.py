@@ -281,8 +281,9 @@ def test_menu_has_section(user_client):
     assert 'href="/empresas-vulneradas"' in html and "Empresas vulneradas" in html
 
 
-def test_section_requires_login(client):
-    assert client.get("/empresas-vulneradas", follow_redirects=False).status_code == 303
+def test_section_is_public(client, victims):
+    resp = client.get("/empresas-vulneradas", follow_redirects=False)
+    assert resp.status_code == 200 and "Reportado por akira" in resp.text
 
 
 def test_list_and_card_link(user_client, victims):

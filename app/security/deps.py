@@ -16,6 +16,13 @@ def current_user(request: Request) -> User:
     return user
 
 
+def optional_user(request: Request) -> User | None:
+    """Rutas de lectura pública: el visitante anónimo ve todo; si hay sesión, se personaliza
+    (favoritas, lecturas, tema)."""
+    user = getattr(request.state, "user", None)
+    return user if user is not None and user.is_active else None
+
+
 def require_admin(request: Request) -> User:
     user = current_user(request)
     if user.role != "admin":
