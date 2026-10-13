@@ -7,6 +7,10 @@ repetidas entre fuentes y las presenta en una vista con filtros, en la que cada 
 consultar todo **sin cuenta**. Quien inicia sesión puede además marcar favoritas y lleva un
 registro automático de lo leído (con fecha). El login es obligatorio solo para administrar.
 
+> 📘 **¿Primera vez?** Lee el **[Manual de usuario](MANUAL.md)**: objetivo del proyecto, puesta
+> en marcha paso a paso, configuración, uso y solución de problemas. Este README es la
+> referencia técnica.
+
 **Stack:** Python 3.12 · FastAPI · SQLAlchemy 2 + Alembic · SQLite (WAL) · Jinja2 + HTMX +
 Tailwind · feedparser / httpx / selectolax · APScheduler · Docker Compose.
 
