@@ -2,7 +2,8 @@
 
 from urllib.parse import urljoin
 
-from selectolax.parser import HTMLParser, Node
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
+from selectolax.lexbor import LexborNode as Node
 
 from app.ingest.dates import parse_date
 from app.ingest.items import RawItem
