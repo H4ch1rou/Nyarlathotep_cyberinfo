@@ -1,5 +1,7 @@
 # Nyarlathotep_cyberinfo
 
+> Autor: **[H4ch1rou](https://github.com/H4ch1rou)** · Licencia [MIT](LICENSE)
+
 Agregador multiusuario de noticias de ciberseguridad. Reúne 25 fuentes (medios, research,
 alertas oficiales, fuentes en español y comunidad), las clasifica por reglas (categoría,
 CVEs, criticidad con el catálogo KEV de CISA, región Chile/LATAM), agrupa las historias
@@ -463,3 +465,12 @@ auditorías periódicas de dependencias (`pip-audit`).
   (`on_critical_article` ya se invoca con cada artículo nuevo crítico).
 - **Exportación de favoritas:** `UserArticleState` ya tiene el estado por usuario. Basta con
   agregar una ruta que lo exporte a CSV o JSON.
+
+## Licencia
+
+Publicado bajo la [licencia MIT](LICENSE): puedes usar, copiar, modificar y redistribuir este
+código libremente, incluso con fines comerciales, manteniendo el aviso de copyright. Se
+entrega "tal cual", sin garantías.
+
+Los datos que la plataforma recolecta pertenecen a sus respectivas fuentes y están sujetos a
+sus propios términos de uso (por ejemplo, la API v2 de ransomware.live es para uso personal).

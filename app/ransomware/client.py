@@ -55,7 +55,7 @@ class RansomwareLiveClient:
         self.db = db
         self.settings = settings or get_settings()
         s = self.settings
-        self.pro = bool(s.ransomware_live_api_key)
+        self.pro = bool(s.ransomware_live_api_key.get_secret_value())
         self.base_url = s.ransomware_live_pro_base_url if self.pro else s.ransomware_live_base_url
         self.base_url = self.base_url.rstrip("/")
         self._own_fetcher = fetcher is None
@@ -132,7 +132,8 @@ class RansomwareLiveClient:
             raise RateLimited(last_call + min_gap)
 
         self._set_state(f"last_call:{endpoint}", now.isoformat())
-        headers = {"X-API-KEY": self.settings.ransomware_live_api_key} if self.pro else None
+        key = self.settings.ransomware_live_api_key.get_secret_value()
+        headers = {"X-API-KEY": key} if self.pro else None
         try:
             res = self.fetcher.get(
                 self.base_url + path,

@@ -11,3 +11,23 @@ data/
 *.db-shm
 .env
 app/web/static/app.css
+
+# --- Secretos y datos locales: nunca al repositorio ---
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets/
+*.sqlite
+*.sqlite3
+*.log
+*.bak
+backup*/
+docker-compose.override.yml
+.idea/
+.vscode/

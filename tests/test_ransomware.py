@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from app.ingest.http import FetchError, HostPolicy, SafeFetcher
 from app.models import AppState, RansomwareVictim, utcnow
@@ -125,7 +126,7 @@ class Recorder:
 
 def make_client(db, recorder, monkeypatch, api_key=""):
     settings = get_settings()
-    monkeypatch.setattr(settings, "ransomware_live_api_key", api_key)
+    monkeypatch.setattr(settings, "ransomware_live_api_key", SecretStr(api_key))
     base = settings.ransomware_live_pro_base_url if api_key else settings.ransomware_live_base_url
     fetcher = SafeFetcher(
         HostPolicy.from_urls([base]),

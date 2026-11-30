@@ -47,7 +47,7 @@ def _ransomware_status(db: Session) -> dict:
     status = load_status(db) or {}
     return {
         "enabled": s.ransomware_live_enabled,
-        "mode": "PRO (API key)" if s.ransomware_live_api_key else "v2 pública",
+        "mode": "PRO (API key)" if s.ransomware_live_api_key.get_secret_value() else "v2 pública",
         "every": s.ransomware_live_refresh_minutes,
         "status": status,
         "backoff_until": backoff_until(db),

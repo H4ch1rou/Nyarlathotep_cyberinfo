@@ -1,0 +1,11 @@
+# Configuración de gitleaks (escaneo de secretos). Usa las reglas por defecto
+# y excluye fixtures de pruebas y ejemplos documentados.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixtures de prueba y valores de ejemplo"
+paths = [
+  '''tests/fixtures/''',
+  '''\.env\.example$''',
+]

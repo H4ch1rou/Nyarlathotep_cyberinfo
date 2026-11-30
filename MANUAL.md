@@ -18,6 +18,7 @@ Para el detalle técnico (arquitectura, reglas, seguridad, escalado) ver [README
 9. [Operación y mantenimiento](#9-operación-y-mantenimiento)
 10. [Solución de problemas](#10-solución-de-problemas)
 11. [Preguntas frecuentes](#11-preguntas-frecuentes)
+12. [Contribuir sin filtrar secretos](#12-contribuir-sin-filtrar-secretos)
 
 ---
 
@@ -83,10 +84,22 @@ Tailwind v4 para compilar el CSS (ver README).
 
 ## 4. Puesta en marcha paso a paso
 
+> **Resumen:** son cuatro comandos y solo hay que ejecutarlos una vez. Después la herramienta
+> se actualiza sola: **nadie tiene que cargar noticias ni datos a mano**.
+>
+> ```bash
+> git clone https://github.com/H4ch1rou/Nyarlathotep_cyberinfo-.git nyarlathotep_cyberinfo && cd nyarlathotep_cyberinfo
+> cp .env.example .env                       # y ajusta WEB_PORT / COOKIE_SECURE / HTTP_USER_AGENT
+> docker compose up -d --build               # levanta web + worker; la recolección parte sola
+> docker compose exec web python -m app.cli create-admin --email tu@correo.com --name "Tu Nombre"
+> ```
+>
+> Abre `http://<servidor>:9080`. El detalle de cada paso está a continuación.
+
 ### 4.1 Obtener el código
 
 ```bash
-git clone <url-del-repositorio> nyarlathotep_cyberinfo
+git clone https://github.com/H4ch1rou/Nyarlathotep_cyberinfo-.git nyarlathotep_cyberinfo
 cd nyarlathotep_cyberinfo
 ```
 
@@ -131,9 +144,13 @@ docker compose logs -f worker
 
 En uno o dos minutos el worker termina la primera descarga y las noticias aparecen en la web.
 
-### 4.4 Crear el administrador
+### 4.4 Crear el administrador y los usuarios
 
-La plataforma **no trae usuarios ni contraseñas por defecto**. Crea el primer administrador:
+**Leer noticias no requiere cuenta.** Las cuentas sirven para administrar y, para quien lo
+desee, para marcar favoritas y llevar el registro de lo leído. La plataforma **no trae
+usuarios ni contraseñas por defecto**.
+
+**a) Primer administrador (una sola vez, por consola):**
 
 ```bash
 docker compose exec web python -m app.cli create-admin --email tu@correo.com --name "Tu Nombre"
@@ -141,6 +158,29 @@ docker compose exec web python -m app.cli create-admin --email tu@correo.com --n
 
 Te pedirá la contraseña dos veces. Debe tener **al menos 12 caracteres** y combinar
 mayúsculas, minúsculas y números.
+
+Variante **sin preguntas** (para scripts de instalación). La contraseña se lee sin mostrarla
+en pantalla ni dejarla en el historial de la consola:
+
+```bash
+read -rs ADMIN_PASSWORD
+printf '%s
+' "$ADMIN_PASSWORD" | docker compose exec -T web   python -m app.cli create-admin --email tu@correo.com --name "Tu Nombre" --password-stdin
+unset ADMIN_PASSWORD
+```
+
+**b) Resto del equipo (desde la web, sin consola):**
+
+1. Entra con el administrador (enlace **Ingresar**, arriba a la derecha).
+2. Abre **Usuarios** (`/admin/users`).
+3. Completa correo, nombre, contraseña inicial y rol:
+   - `user`: favoritas y registro de lectura;
+   - `admin`: además gestiona fuentes y usuarios.
+4. Entrega la contraseña por un canal seguro y pide a la persona que la cambie en
+   **/account/password** (clic en su nombre, arriba a la derecha).
+
+Más opciones (desactivar, cambiar rol, resetear contraseña) en la
+[sección 8.2](#82-usuarios-adminusers).
 
 ### 4.5 (Recomendado) Cargar historial de ransomware
 
@@ -154,10 +194,68 @@ docker compose exec worker python -m app.cli ransomware-backfill --months 12
 Tarda alrededor de **1 minuto por mes**, por el límite de uso de la API. Puedes pedir hasta 24
 meses.
 
-### 4.6 Entrar
+### 4.6 (Opcional) Verificar que se generan datos
+
+No hace falta: el worker empieza a recolectar solo apenas arranca. Úsalo si quieres comprobar
+la recolección de punta a punta o ver resultados de inmediato:
+
+```bash
+# 1. Las fuentes responden (lista OK/ERROR por feed)
+docker compose exec worker python -m app.cli check-feeds
+
+# 2. Fuerza la primera descarga sin esperar al ciclo automático
+docker compose exec worker python -m app.cli ingest-now
+
+# 3. Fuerza la consulta a ransomware.live
+docker compose exec worker python -m app.cli ransomware-now
+
+# 4. Revisa que no haya errores
+docker compose logs --tail 100 worker
+```
+
+Si `check-feeds` muestra errores de certificado en todas las fuentes, ve a la
+[sección 5.4](#54-red-y-certificados). Algunas fuentes pueden fallar de forma puntual (sitio
+caído o con bloqueo); el resto sigue funcionando.
+
+### 4.7 Entrar
 
 Abre `http://<ip-o-dominio-del-servidor>:9080`. Verás las noticias sin necesidad de cuenta.
 Para administrar, usa el enlace **Ingresar** (arriba a la derecha).
+
+### 4.8 Actualización automática (sin intervención)
+
+Desde que el servicio `worker` está arriba, **la información se actualiza sola**. Nadie tiene
+que ingresar noticias, alertas ni víctimas: todo se descarga de las fuentes configuradas.
+
+| Qué | Cuándo | Configuración |
+|---|---|---|
+| Primera descarga de noticias | Al arrancar el worker | — |
+| Noticias de cada fuente | Entre 15 min y 6 h según la fuente (alertas oficiales cada 15 min, medios grandes cada 30) | `refresh_minutes` en `config/sources.yaml` · por defecto `INGEST_INTERVAL_MINUTES` |
+| Revisión de qué fuentes toca consultar | Cada 5 min | `INGEST_TICK_MINUTES` |
+| Catálogo KEV de CISA (criticidad) | Cada 60 min | `KEV_REFRESH_MINUTES` |
+| Empresas vulneradas (ransomware.live) | Cada 30 min | `RANSOMWARE_LIVE_REFRESH_MINUTES` |
+| Clasificación, CVEs y agrupación de duplicados | Al guardar cada noticia nueva | `config/rules.yaml` |
+| Limpieza de sesiones vencidas | Cada 30 min | — |
+
+Las páginas abiertas en el navegador reciben las noticias nuevas **en tiempo real**, sin
+recargar (ver [sección 5.5](#55-tiempo-real)).
+
+**Sigue funcionando tras un reinicio del servidor.** Los servicios tienen
+`restart: unless-stopped`, así que vuelven a levantarse solos cuando arranca Docker. Solo
+asegúrate de que Docker arranque con el sistema:
+
+- **Linux:** `sudo systemctl enable docker`
+- **Windows / macOS (Docker Desktop):** activa *Start Docker Desktop when you sign in*.
+
+**Si una fuente falla** (sitio caído, bloqueo temporal), el worker lo registra, sigue con las
+demás y la reintenta en su siguiente turno. El estado de cada fuente se ve en
+**Fuentes** (`/admin/sources`). Si ransomware.live responde con límite de uso, el worker
+espera de forma automática y retoma después.
+
+**Lo único que requiere una acción manual**, y solo una vez:
+
+1. crear el primer administrador ([4.4](#44-crear-el-administrador-y-los-usuarios));
+2. *(opcional)* cargar el historial de ransomware ([4.5](#45-recomendado-cargar-historial-de-ransomware)).
 
 ---
 
@@ -441,3 +539,33 @@ README.
 
 **¿Puedo usar PostgreSQL en vez de SQLite?**
 Sí, basta con cambiar `DATABASE_URL`. Ver "Escalar a PostgreSQL" en el README.
+
+---
+
+## 12. Contribuir sin filtrar secretos
+
+El repositorio es público: cualquier cosa que se suba queda en el historial aunque luego se
+borre. Para evitar accidentes:
+
+1. **Activa los hooks locales una sola vez** (bloquean el commit si detectan una API key,
+   una clave privada, un `.env` o un archivo grande):
+
+   ```bash
+   pip install pre-commit
+   pre-commit install
+   pre-commit run --all-files   # revisión inicial
+   ```
+
+2. **Nunca subas** `.env`, la carpeta `data/`, respaldos de la base de datos ni certificados.
+   Ya están en `.gitignore`; no uses `git add -f` con ellos.
+3. **Guarda secretos solo en `.env`** (por ejemplo `RANSOMWARE_LIVE_API_KEY`). Para valores
+   nuevos agrega la variable vacía a `.env.example`, nunca el valor real.
+4. **Revisa antes de cada commit**: `git status` y `git diff --cached`.
+5. En GitHub, el workflow de CI ejecuta **gitleaks** sobre todo el historial, `ruff`, las
+   pruebas y `pip-audit` en cada push y pull request.
+
+**Si un secreto llegó a subirse:** primero **revócalo/rótalo** en el servicio (por ejemplo,
+genera una nueva key en ransomware.live); después limpia el historial con
+`git filter-repo` y fuerza el push. Borrar el archivo en un commit nuevo no basta.
+
+Para reportar vulnerabilidades, ver [SECURITY.md](SECURITY.md).

@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -72,7 +73,8 @@ class Settings(BaseSettings):
     ransomware_live_base_url: str = "https://api.ransomware.live/v2"
     # API PRO (key gratuita, uso corporativo). Si hay key, se usa esta base.
     ransomware_live_pro_base_url: str = "https://api-pro.ransomware.live"
-    ransomware_live_api_key: str = ""
+    # SecretStr: no se muestra en logs, repr ni tracebacks; usar .get_secret_value().
+    ransomware_live_api_key: SecretStr = SecretStr("")
     ransomware_live_refresh_minutes: int = 30
     # Separación mínima entre llamadas al mismo endpoint (la v2 permite 1/min).
     ransomware_live_min_interval_seconds: int = 65
